@@ -51,12 +51,41 @@ async def load_accounts(client: httpx.AsyncClient) -> list[AccountSeed]:
     raise RuntimeError("API did not become ready")
 
 
+async def _post_scheme(client: httpx.AsyncClient, accounts, rng, threshold: int) -> None:
+    """Replay a network scheme over HTTP in compressed time (a scheme "minute" = 0.5 s)."""
+    from datetime import timedelta
+
+    from app.services.generator import SCHEME_KINDS, network_scheme
+
+    kind = rng.choice(SCHEME_KINDS)
+    steps = network_scheme(
+        rng, accounts, threshold, datetime.now(UTC), kind, minute=timedelta(seconds=0.5)
+    )
+    for payload in steps:
+        await asyncio.sleep(max(0.0, (payload["ts"] - datetime.now(UTC)).total_seconds()))
+        payload["ts"] = datetime.now(UTC).isoformat()
+        payload["external_id"] = f"SIM-{uuid.uuid4().hex[:16]}"
+        try:
+            (await client.post("/api/v1/transactions", json=payload)).raise_for_status()
+        except httpx.HTTPError as exc:
+            log.warning("scheme step failed: %s", exc)
+    log.info("played a %s scheme (%d steps)", kind, len(steps))
+
+
 async def run(api: str, rate: float, threshold: int, seed: int | None = None) -> None:
     rng = random.Random(seed)
     async with httpx.AsyncClient(base_url=api, timeout=10) as client:
         accounts = await load_accounts(client)
         log.info("Simulator started: %d accounts, %.1f tx/s", len(accounts), rate)
+        loop = asyncio.get_running_loop()
+        next_scheme = loop.time() + rng.uniform(60, 180)
+        schemes: set[asyncio.Task] = set()
         while True:
+            if loop.time() >= next_scheme:
+                task = asyncio.create_task(_post_scheme(client, accounts, rng, threshold))
+                schemes.add(task)
+                task.add_done_callback(schemes.discard)
+                next_scheme = loop.time() + rng.uniform(480, 900)
             for payload in scenario(rng, accounts, threshold, datetime.now(UTC)):
                 payload["ts"] = datetime.now(UTC).isoformat()
                 payload["external_id"] = f"SIM-{uuid.uuid4().hex[:16]}"

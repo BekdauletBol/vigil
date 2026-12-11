@@ -1,4 +1,109 @@
-# Vigil — мониторинг транзакций и AI-аналитик для AML
+# Vigil — AML monitoring that sees the scheme, not just the payment
+
+Vigil scores bank transactions in real time, finds **money-laundering schemes that span many
+payments** (round-tripping rings, money mules, layering chains), and helps the analyst work each
+case with an AI that cites its sources. English and Russian UI.
+
+**Live demo:** https://vigil-aml.onrender.com (no sign-up; free tier, the first request can take
+about a minute to wake the service) · [API docs](https://vigil-aml.onrender.com/api/docs)
+
+> All clients, banks and transactions are synthetic. Thresholds and the knowledge base are
+> for training and are not regulatory documents.
+
+![Network schemes](docs/screenshots/schemes.png)
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/scheme-path.png" alt="A round-tripping ring: the money path"></td>
+    <td><img src="docs/screenshots/scheme-graph.png" alt="A money mule: the link graph"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/analyst-scheme.png" alt="The AI analyst explains a scheme"></td>
+    <td><img src="docs/screenshots/scheme-path-light.png" alt="A layering chain, light theme"></td>
+  </tr>
+</table>
+
+## The problem
+
+Transaction monitoring rules look at one payment at a time: is it above the threshold, is it
+offshore, is it at 3 a.m. Real laundering is built to pass exactly that test. A ring of four
+companies sends 3.4M ₸ around and back in nine hours; ten people each send 300K ₸ to one
+student, who moves 3M ₸ to a crypto exchange an hour later. Every single payment is ordinary.
+The scheme only exists in the graph of who paid whom, in what order and how fast.
+
+In the demo data, the per-transaction rules flag **0 of 4** payments of a typical planted
+ring. Vigil's network scan finds it.
+
+## Silicon Valley Buildathon: what was built during the event
+
+Vigil's base (real-time scoring with rules and an ML model, case management, the counterparty
+graph, the RAG analyst, a Russian-only UI) was built before the event; its commits are dated
+2 November 2026. Everything below was built during the buildathon (commits from 12 December 2026):
+
+- **Network scheme detection** (`backend/app/services/network.py`): three detectors over the
+  transaction graph, a `schemes` table and migration, `/api/v1/schemes` (list, detail with the
+  ordered money path and graph, status workflow, rescan), a background scan every minute,
+  a scan after CSV import, and live SSE notifications.
+- **Network schemes screen**: counts per pattern, the story of each scheme in one sentence,
+  "per-transaction rules flagged N of M payments", the money path hop by hop with timing and
+  % forwarded, the link graph, and the case workflow.
+- **AI analyst for schemes**: the analyst explains a scheme step by step, with three new
+  typology documents (round-tripping, money mules, layering) in the knowledge base.
+- **English UI** with a language switch, an English knowledge base, and an analyst that
+  answers in the UI language. The existing Russian copy was wrapped by a TypeScript AST codemod.
+- **A simulator that plays schemes live**, so the demo keeps producing fresh ones.
+- **A reproducible evaluation** of the detectors (below).
+
+## How the detectors work
+
+Pure functions over a list of edges (`sender → receiver, amount, time`), no I/O, unit-tested.
+
+| Pattern | What it looks for |
+|---|---|
+| **Round-tripping** | Money that leaves an account and returns to it through 3–5 hops, each hop strictly later than the previous one, within 72 h; each hop forwards 90–100% of the previous one. |
+| **Layering chain** | Three or more hops in a row where each account forwards 90–100% of what it received within 3 hours. Chains that are mostly part of a found ring are dropped. |
+| **Money mule** | Anchored on a large outgoing payment: looking back, a burst of 5+ senders whose similar-sized payments (value-weighted) arrive at 3× the account's usual pace, and 70–115% of the collected amount leaves to one or two recipients. |
+
+Amounts are fractions of the reporting threshold, so the rules carry over to another currency.
+The scan reads the most recent 60,000 transactions of a workspace and is idempotent: a scheme
+is identified by a fingerprint of its transactions.
+
+## Measured quality
+
+`cd backend && uv run python -m scripts.eval_network`
+
+| Scenario | Result |
+|---|---|
+| 50,000 random payments among 80 accounts in 24 h (no schemes) | 3 schemes flagged (2 rings, 1 chain), 0 mules; scan 0.2 s |
+| 12 h of live-demo traffic (22,135 payments) with 63 planted schemes | rings **24/24**, chains **19/19**, mules **17/20**; scan 0.2 s |
+
+In the live run, the scan also finds 25 rings and chains that nobody planted. They are made of
+real hops from different planted schemes passing through the same accounts, so money really did
+move that way. The background-only run shows the false-positive rate on ordinary traffic.
+
+## Stack
+
+Python 3.12, FastAPI, SQLAlchemy 2 (async), PostgreSQL, Alembic, Redis, Celery · React 19,
+TypeScript, TanStack Query · WebSocket and SSE · RAG (TF-IDF, offline) with Claude, Ollama or an
+offline analyst · IsolationForest · pytest and Vitest · Docker, GitHub Actions.
+
+## Run it
+
+```bash
+docker compose up --build          # the full stack: http://localhost:8080
+```
+
+Without Docker: `cd backend && uv sync && uv run uvicorn app.main:app` with
+`DATABASE_URL=sqlite+aiosqlite:///./vigil.db EVENT_BUS=memory SCORING_MODE=inline CREATE_TABLES=true EMBEDDED_SIMULATOR=true`,
+and `cd frontend && npm ci && npm run dev`. Tests: `uv run pytest` and `npm test`.
+
+---
+
+## На русском
+
+**Новое (декабрь 2026):** поиск сетевых схем — круговые переводы, дропы-сборщики, цепочки
+транзита, которые видны только по нескольким платежам; английский интерфейс с переключателем языка.
+
 
 Fullstack-проект: система финансового мониторинга, которая в реальном времени принимает
 банковские операции, оценивает их риск (правила + ML), заводит кейсы на подозрительные
