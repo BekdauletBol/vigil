@@ -267,3 +267,42 @@ class ImportResult(BaseModel):
     created_clients: int
     alerts: int
     errors: list[ImportRowError]
+    schemes: int = 0  # new network schemes found after the import
+
+
+class SchemeOut(BaseModel):
+    id: int
+    kind: str
+    severity: Severity
+    status: AlertStatus
+    score: int
+    facts: dict
+    total_amount: float
+    first_ts: UTCDateTime
+    last_ts: UTCDateTime
+    detected_at: UTCDateTime
+    accounts: list[AccountBrief]
+
+
+class SchemePage(BaseModel):
+    items: list[SchemeOut]
+    total: int
+    by_kind: dict[str, int]
+    by_status: dict[str, int]
+
+
+class SchemeDetail(SchemeOut):
+    hops: list[TransactionOut]
+    missing_hops: int = 0  # transactions removed by retention since detection
+    graph_nodes: list[GraphNode]
+    graph_edges: list[GraphEdge]
+
+
+class SchemePatch(BaseModel):
+    status: AlertStatus
+
+
+class ScanResult(BaseModel):
+    scanned: int
+    found: int
+    new: int

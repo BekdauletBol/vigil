@@ -29,7 +29,13 @@ from app.db.models import (
 )
 from app.ml.anomaly import get_model
 from app.services.alerts import STATUS_LABELS
-from app.services.generator import diurnal_weight, make_accounts, scenario
+from app.services.generator import (
+    SCHEME_KINDS,
+    diurnal_weight,
+    make_accounts,
+    network_scheme,
+    scenario,
+)
 from app.services.risk import ALERT_THRESHOLD, TxFeatures, evaluate
 
 log = logging.getLogger(__name__)
@@ -123,6 +129,14 @@ async def generate_history(
     for _ in range(recent_per_minute * 60):
         ts = now - timedelta(seconds=rng.uniform(1, 3600))
         payloads.extend(scenario(rng, seeds, settings.reporting_threshold, ts))
+    # A few network schemes hidden in the day's traffic, one of each kind plus an extra ring.
+    for kind in (*SCHEME_KINDS, "cycle"):
+        start = now - timedelta(hours=rng.uniform(4, 20))
+        payloads.extend(
+            p
+            for p in network_scheme(rng, seeds, settings.reporting_threshold, start, kind)
+            if p["ts"] < now
+        )
     payloads.sort(key=lambda p: p["ts"])
 
     threshold = settings.reporting_threshold
@@ -215,6 +229,10 @@ async def generate_history(
         if notes:
             await session.execute(insert(AlertNote), notes)
     await session.commit()
+
+    from app.services.schemes import scan  # noqa: PLC0415 - avoid an import cycle
+
+    await scan(session, workspace_id, threshold)
     return GeneratedHistory(len(seeds), len(tx_rows), len(alert_rows))
 
 

@@ -149,3 +149,75 @@ def scenario(
 def diurnal_weight(hour: int) -> float:
     """Relative activity by local hour, peaking mid-day."""
     return 0.25 + math.exp(-((hour - 14) ** 2) / 30)
+
+
+SCHEME_KINDS = ("cycle", "layering", "fan_in_out")
+
+
+def network_scheme(
+    rng: random.Random,
+    accounts: list[AccountSeed],
+    threshold: int,
+    start: datetime,
+    kind: str,
+    minute: timedelta = timedelta(minutes=1),
+) -> list[dict]:
+    """A multi-step laundering scheme where every single payment stays below the per-transaction
+    rules: amounts under the threshold, ordinary channels. Only the network view reveals it.
+
+    `minute` stretches or squeezes time: real minutes for seeded history, seconds for the live
+    simulator so a scheme plays out while someone watches the demo.
+    """
+    domestic = [a for a in accounts if a.country == "KZ"]
+    legal = [a for a in domestic if a.kind == AccountKind.legal] or domestic
+    people = [a for a in domestic if a.kind == AccountKind.individual] or domestic
+    foreign = [a for a in accounts if a.country != "KZ" and a.country not in HIGH_RISK_COUNTRIES]
+    offshore = [a for a in accounts if a.country in HIGH_RISK_COUNTRIES] or foreign or legal
+
+    def tx(sender, receiver, amount, channel, at, purpose) -> dict:
+        return {
+            "sender_id": sender.code,
+            "receiver_id": receiver.code,
+            "amount": float(amount),
+            "channel": channel,
+            "country": receiver.country,
+            "purpose": purpose,
+            "ts": at,
+        }
+
+    def keep(amount: float) -> float:
+        return round(amount * rng.uniform(0.97, 0.995), -3)
+
+    if kind == "cycle" and len(legal) >= 4:
+        ring = rng.sample(legal, rng.choice([3, 4, 4]))
+        amount, at, out = round(threshold * rng.uniform(0.3, 0.75), -3), start, []
+        for a, b in zip(ring, [*ring[1:], ring[0]], strict=True):
+            out.append(tx(a, b, amount, "transfer", at, rng.choice(ref.PURPOSES)))
+            amount, at = keep(amount), at + minute * rng.uniform(40, 200)
+        return out
+
+    if kind == "layering" and len(legal) >= 3:
+        source = rng.choice(foreign or legal)
+        hops = rng.sample([a for a in legal if a is not source], 3)
+        path = [source, *hops, rng.choice(offshore)]
+        amount, at, out = round(threshold * rng.uniform(0.35, 0.8), -3), start, []
+        for a, b in zip(path, path[1:], strict=False):
+            channel = "swift" if a.country != "KZ" or b.country != "KZ" else "transfer"
+            out.append(tx(a, b, amount, channel, at, rng.choice(ref.PURPOSES)))
+            amount, at = keep(amount), at + minute * rng.uniform(15, 80)
+        return out
+
+    if kind == "fan_in_out" and len(people) >= 9:
+        mule, *senders = rng.sample(people, rng.randint(7, 10))
+        out, at, total = [], start, 0.0
+        for s in senders:
+            amount = round(threshold * rng.uniform(0.03, 0.06), -3)
+            total += amount
+            out.append(tx(s, mule, amount, rng.choice(["p2p", "card"]), at, "Перевод"))
+            at += minute * rng.uniform(10, 50)
+        exit_to = rng.choice(offshore)
+        at += minute * rng.uniform(30, 180)
+        cash_out = round(total * rng.uniform(0.86, 0.95), -3)
+        out.append(tx(mule, exit_to, cash_out, "crypto", at, "Пополнение счёта"))
+        return out
+    return []

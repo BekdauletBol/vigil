@@ -1,0 +1,331 @@
+"""Network typologies: laundering schemes that only show up across several transactions.
+
+Per-transaction rules (`risk.py`) look at one payment at a time. Round-tripping, money-mule
+collection and layering chains look harmless hop by hop and only appear in the graph of who
+paid whom, in what order and how fast. This module finds them.
+
+Pure functions with no I/O: the input is a list of `Edge`s, the output a list of `Scheme`s.
+"""
+
+import hashlib
+from bisect import bisect_right
+from collections import Counter, defaultdict
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+
+CYCLE = "cycle"
+FAN = "fan_in_out"
+LAYERING = "layering"
+KINDS = (CYCLE, FAN, LAYERING)
+
+
+@dataclass(frozen=True)
+class Edge:
+    id: str
+    src: str
+    dst: str
+    amount: float
+    ts: datetime
+
+
+@dataclass(frozen=True)
+class NetworkRules:
+    """Tunable limits. Amounts are fractions of the reporting threshold."""
+
+    threshold: float
+    # Round-tripping: money leaves an account and comes back through min_len..max_len hops.
+    cycle_min_len: int = 3  # A->B->A alone is too common (loans, refunds) to flag
+    cycle_max_len: int = 5
+    cycle_window: timedelta = timedelta(hours=72)
+    cycle_min_share: float = 0.1  # first hop >= 10% of threshold
+    cycle_keep: float = 0.8  # what comes back keeps >= 80% of what left
+    hop_keep: tuple[float, float] = (0.9, 1.0)  # each hop forwards 90-100% of the previous one
+    # Layering: funds pass through accounts quickly, almost undiminished.
+    layer_min_hops: int = 3
+    layer_max_gap: timedelta = timedelta(hours=3)
+    layer_min_share: float = 0.1
+    # Fan-in / fan-out: many senders, then the money leaves to one or two places.
+    fan_window: timedelta = timedelta(hours=24)
+    fan_min_senders: int = 5
+    fan_min_share: float = 0.2  # collected volume >= 20% of threshold
+    fan_out_ratio: tuple[float, float] = (0.7, 1.15)  # outflow / inflow
+    fan_max_recipients: int = 2
+    max_results: int = 200
+
+
+@dataclass
+class Scheme:
+    kind: str
+    accounts: list[str]  # in flow order; for cycles the origin first
+    edges: list[Edge]
+    score: int
+    facts: dict = field(default_factory=dict)
+
+    @property
+    def fingerprint(self) -> str:
+        key = self.kind + ":" + ",".join(sorted(e.id for e in self.edges))
+        return hashlib.sha256(key.encode()).hexdigest()[:32]
+
+    @property
+    def total(self) -> float:
+        return round(sum(e.amount for e in self.edges), 2)
+
+    @property
+    def first_ts(self) -> datetime:
+        return min(e.ts for e in self.edges)
+
+    @property
+    def last_ts(self) -> datetime:
+        return max(e.ts for e in self.edges)
+
+
+def _hours(td: timedelta) -> float:
+    return round(td.total_seconds() / 3600, 1)
+
+
+def _out_index(edges: list[Edge]) -> dict[str, list[Edge]]:
+    out: dict[str, list[Edge]] = defaultdict(list)
+    for e in edges:
+        if e.src != e.dst:
+            out[e.src].append(e)
+    for lst in out.values():
+        lst.sort(key=lambda e: e.ts)
+    return out
+
+
+def find_cycles(edges: list[Edge], rules: NetworkRules) -> list[Scheme]:
+    """Money that leaves an account and returns to it, hop by hop forward in time."""
+    min_amount = rules.threshold * rules.cycle_min_share
+    big = [e for e in edges if e.amount >= min_amount * rules.cycle_keep]
+    out = _out_index(big)
+    hop_lo, hop_hi = rules.hop_keep
+    found: dict[frozenset, Scheme] = {}
+
+    def walk(path: list[Edge], visited: set[str]) -> None:
+        if len(found) >= rules.max_results:
+            return
+        first, last = path[0], path[-1]
+        for e in out.get(last.dst, ()):
+            if e.ts <= last.ts:
+                continue
+            if e.ts - first.ts > rules.cycle_window:
+                break
+            if not hop_lo * last.amount <= e.amount <= hop_hi * last.amount:
+                continue
+            if e.amount < first.amount * rules.cycle_keep:
+                continue
+            if e.dst == first.src:
+                if len(path) + 1 < rules.cycle_min_len:
+                    continue
+                cyc = [*path, e]
+                key = frozenset(x.id for x in cyc)
+                if key not in found:
+                    found[key] = _cycle_scheme(cyc)
+                continue
+            if e.dst in visited or len(path) + 1 >= rules.cycle_max_len:
+                continue
+            walk([*path, e], visited | {e.dst})
+
+    for e in big:
+        if e.amount >= min_amount and e.src != e.dst:
+            walk([e], {e.src, e.dst})
+    return list(found.values())
+
+
+def _cycle_scheme(cyc: list[Edge]) -> Scheme:
+    span = cyc[-1].ts - cyc[0].ts
+    kept = cyc[-1].amount / cyc[0].amount
+    score = 60 + 6 * (len(cyc) - 2) + (10 if span <= timedelta(hours=24) else 0)
+    score += 8 if kept >= 0.9 else 0
+    return Scheme(
+        kind=CYCLE,
+        accounts=[e.src for e in cyc],
+        edges=cyc,
+        score=min(score, 97),
+        facts={
+            "hops": len(cyc),
+            "sent": cyc[0].amount,
+            "returned": cyc[-1].amount,
+            "kept_pct": round(kept * 100, 1),
+            "span_hours": _hours(span),
+        },
+    )
+
+
+def find_layering(edges: list[Edge], rules: NetworkRules) -> list[Scheme]:
+    """Chains where each account forwards almost all it received within hours."""
+    min_amount = rules.threshold * rules.layer_min_share
+    big = sorted(
+        (e for e in edges if e.amount >= min_amount and e.src != e.dst), key=lambda e: e.ts
+    )
+    out = _out_index(big)
+    out_ts = {k: [e.ts for e in v] for k, v in out.items()}
+    lo, hi = rules.hop_keep
+
+    def successors(e: Edge) -> list[Edge]:
+        lst = out.get(e.dst, [])
+        i = bisect_right(out_ts.get(e.dst, []), e.ts)
+        res = []
+        for nxt in lst[i:]:
+            if nxt.ts - e.ts > rules.layer_max_gap:
+                break
+            if lo * e.amount <= nxt.amount <= hi * e.amount:
+                res.append(nxt)
+        return res
+
+    succ = {e.id: successors(e) for e in big}
+    has_pred = {n.id for lst in succ.values() for n in lst}
+    best: dict[str, list[Edge]] = {}
+
+    def longest(e: Edge, seen: frozenset) -> list[Edge]:
+        # Longest simple path of accounts starting at e (chains are short; depth-limited).
+        if len(seen) > 8:
+            return [e]
+        options = [n for n in succ[e.id] if n.dst not in seen]
+        tails = [longest(n, seen | {n.dst}) for n in options]
+        return [e, *max(tails, key=len)] if tails else [e]
+
+    for e in big:
+        if e.id in has_pred:
+            continue  # only start chains at their first hop
+        chain = longest(e, frozenset({e.src, e.dst}))
+        if len(chain) >= rules.layer_min_hops:
+            key = ",".join(x.id for x in chain)
+            best[key] = chain
+        if len(best) >= rules.max_results:
+            break
+
+    schemes = []
+    for chain in best.values():
+        gaps = [b.ts - a.ts for a, b in zip(chain, chain[1:], strict=False)]
+        span = chain[-1].ts - chain[0].ts
+        kept = chain[-1].amount / chain[0].amount
+        max_gap = max(gaps)
+        score = (
+            55
+            + 8 * (len(chain) - rules.layer_min_hops)
+            + (10 if max_gap <= timedelta(hours=2) else 0)
+        )
+        score += 8 if kept >= 0.95 else 0
+        schemes.append(
+            Scheme(
+                kind=LAYERING,
+                accounts=[chain[0].src, *[e.dst for e in chain]],
+                edges=chain,
+                score=min(score, 96),
+                facts={
+                    "hops": len(chain),
+                    "entered": chain[0].amount,
+                    "exited": chain[-1].amount,
+                    "kept_pct": round(kept * 100, 1),
+                    "span_hours": _hours(span),
+                    "max_gap_hours": _hours(max_gap),
+                },
+            )
+        )
+    return schemes
+
+
+def find_fan_in_out(edges: list[Edge], rules: NetworkRules) -> list[Scheme]:
+    """A collector account: many senders in a short window, then out to one or two places.
+
+    Two-pointer sweep over each account's incoming and outgoing payments, linear in their
+    number, so a busy workspace stays cheap to scan.
+    """
+    incoming: dict[str, list[Edge]] = defaultdict(list)
+    for e in edges:
+        if e.src != e.dst:
+            incoming[e.dst].append(e)
+    out = _out_index(edges)
+    min_volume = rules.threshold * rules.fan_min_share
+    lo, hi = rules.fan_out_ratio
+    schemes = []
+
+    for acc, ins in incoming.items():
+        outs = out.get(acc, [])
+        if not outs:
+            continue
+        ins.sort(key=lambda e: e.ts)
+        if len({e.src for e in ins}) < rules.fan_min_senders:
+            continue
+        senders: Counter = Counter()
+        recipients: Counter = Counter()
+        inflow = outflow = 0.0
+        j = a = b = 0
+        best: tuple[int, tuple[int, int, int, int]] | None = None
+        for i in range(len(ins)):
+            while j < len(ins) and ins[j].ts - ins[i].ts <= rules.fan_window:
+                senders[ins[j].src] += 1
+                inflow += ins[j].amount
+                j += 1
+            start, end = ins[i].ts, ins[j - 1].ts + rules.fan_window
+            while b < len(outs) and outs[b].ts <= end:
+                recipients[outs[b].dst] += 1
+                outflow += outs[b].amount
+                b += 1
+            while a < b and outs[a].ts < start:
+                _dec(recipients, outs[a].dst)
+                outflow -= outs[a].amount
+                a += 1
+            if (
+                len(senders) >= rules.fan_min_senders
+                and inflow >= min_volume
+                and 0 < len(recipients) <= rules.fan_max_recipients
+                and lo * inflow <= outflow <= hi * inflow
+            ):
+                score = 55 + 3 * (len(senders) - rules.fan_min_senders)
+                score += 10 if len(recipients) == 1 else 0
+                exit_delay = outs[a].ts - ins[j - 1].ts
+                score += 8 if exit_delay <= timedelta(hours=12) else 0
+                if best is None or score > best[0]:
+                    best = (min(score, 95), (i, j, a, b))
+            _dec(senders, ins[i].src)
+            inflow -= ins[i].amount
+        if best:
+            schemes.append(_fan_scheme(acc, ins, outs, *best))
+    return schemes
+
+
+def _dec(counter: Counter, key: str) -> None:
+    counter[key] -= 1
+    if counter[key] <= 0:
+        del counter[key]
+
+
+def _fan_scheme(acc, ins, outs, score, bounds) -> Scheme:
+    i, j, a, b = bounds
+    window, exits = ins[i:j], outs[a:b]
+    senders = sorted({e.src for e in window})
+    recipients = sorted({e.dst for e in exits})
+    inflow = sum(e.amount for e in window)
+    outflow = sum(e.amount for e in exits)
+    return Scheme(
+        kind=FAN,
+        accounts=[*senders, acc, *recipients],
+        edges=[*window, *exits],
+        score=score,
+        facts={
+            "collector": acc,
+            "senders": len(senders),
+            "recipients": len(recipients),
+            "inflow": round(inflow, 2),
+            "outflow": round(outflow, 2),
+            "out_pct": round(outflow / inflow * 100, 1),
+            "collect_hours": _hours(window[-1].ts - window[0].ts),
+            "exit_delay_hours": _hours(max(exits[0].ts - window[-1].ts, timedelta(0))),
+        },
+    )
+
+
+def detect(edges: list[Edge], rules: NetworkRules) -> list[Scheme]:
+    """All schemes, strongest first. A layering chain inside a found cycle is dropped."""
+    cycles = find_cycles(edges, rules)
+    cycle_sets = [frozenset(e.id for e in s.edges) for s in cycles]
+    layering = [
+        s
+        for s in find_layering(edges, rules)
+        if not any(frozenset(e.id for e in s.edges) <= c for c in cycle_sets)
+    ]
+    found = [*cycles, *layering, *find_fan_in_out(edges, rules)]
+    found.sort(key=lambda s: (-s.score, s.first_ts))
+    return found[: rules.max_results]

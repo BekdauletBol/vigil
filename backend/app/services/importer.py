@@ -147,4 +147,8 @@ async def import_csv(
             await session.rollback()
             result.errors.append(ImportRowError(row=line, message=str(exc)))
     await session.commit()
+    if result.imported:
+        from app.services.schemes import scan  # noqa: PLC0415 - avoid an import cycle
+
+        result.schemes = (await scan(session, workspace_id, settings.reporting_threshold, bus)).new
     return result

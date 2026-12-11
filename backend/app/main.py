@@ -20,6 +20,7 @@ from app.api.routes import (
     auth,
     health,
     realtime,
+    schemes,
     stats,
     transactions,
     workspaces,
@@ -54,11 +55,17 @@ def create_app(settings: Settings | None = None, *, create_tables: bool = False)
             else:
                 await ensure_demo_workspace(session)
 
-        from app.simulator import prune_demo_history, run_embedded, run_workspace_simulators
+        from app.simulator import (
+            prune_demo_history,
+            run_embedded,
+            run_workspace_simulators,
+            scan_schemes_loop,
+        )
 
         background = [
             asyncio.create_task(run_workspace_simulators(settings, app.state.bus)),
             asyncio.create_task(prune_demo_history(settings)),
+            asyncio.create_task(scan_schemes_loop(settings, app.state.bus)),
         ]
         if settings.embedded_simulator:
             background.append(asyncio.create_task(run_embedded(settings, app.state.bus)))
@@ -112,6 +119,7 @@ def create_app(settings: Settings | None = None, *, create_tables: bool = False)
         alerts,
         stats,
         analyst,
+        schemes,
         realtime,
     ):
         app.include_router(module.router, prefix="/api/v1")
