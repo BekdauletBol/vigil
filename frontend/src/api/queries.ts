@@ -1,11 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from './client'
-import type { Alert, AlertDetail, AlertFilters, AlertPage, AlertStatus } from './types'
+import type { Alert, AlertDetail, AlertFilters, AlertPage, AlertStatus, SchemeKind } from './types'
 
 export const keys = {
   stats: ['stats'] as const,
   alerts: (f: AlertFilters) => ['alerts', f] as const,
   alert: (id: number) => ['alert', id] as const,
+  schemes: (f: object) => ['schemes', f] as const,
+  scheme: (id: number) => ['scheme', id] as const,
 }
 
 export const useStats = () =>
@@ -73,6 +75,28 @@ export function useAddNote(author: string) {
     mutationFn: ({ id, text }: { id: number; text: string }) => api.addNote(id, text, author),
     onSuccess: (note, { id }) => {
       qc.setQueryData<AlertDetail>(keys.alert(id), (d) => d && { ...d, notes: [...d.notes, note] })
+    },
+  })
+}
+
+export const useSchemes = (filters: { status?: AlertStatus; kind?: SchemeKind }) =>
+  useQuery({
+    queryKey: keys.schemes(filters),
+    queryFn: () => api.schemes(filters),
+    placeholderData: (prev) => prev,
+    refetchInterval: 20_000,
+  })
+
+export const useScheme = (id: number | null) =>
+  useQuery({ queryKey: keys.scheme(id ?? 0), queryFn: () => api.scheme(id!), enabled: id !== null })
+
+export function useUpdateScheme() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, status }: { id: number; status: AlertStatus }) => api.updateScheme(id, status),
+    onSettled: (_d, _e, { id }) => {
+      qc.invalidateQueries({ queryKey: ['schemes'] })
+      qc.invalidateQueries({ queryKey: keys.scheme(id) })
     },
   })
 }

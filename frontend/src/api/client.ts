@@ -1,3 +1,4 @@
+import { localizeData, localizeText } from '../i18n'
 import { authHeaders } from '../session/store'
 import type {
   Account,
@@ -10,6 +11,10 @@ import type {
   AlertStatus,
   AuthResponse,
   ImportResult,
+  Scheme,
+  SchemeDetail,
+  SchemeKind,
+  SchemePage,
   Stats,
   TransactionInput,
   Workspace,
@@ -47,9 +52,10 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
     } catch {
       /* non-JSON error body */
     }
-    throw new ApiError(res.status, message)
+    throw new ApiError(res.status, localizeText(message))
   }
-  return res.status === 204 ? (undefined as T) : res.json()
+  // English mode: server-side Russian text (rule titles, purposes, names) is localized here, once.
+  return res.status === 204 ? (undefined as T) : localizeData(await res.json())
 }
 
 function query(params: Record<string, string | number | undefined>) {
@@ -67,6 +73,11 @@ export const api = {
     request<Alert>(`/alerts/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
   addNote: (id: number, text: string, author: string) =>
     request<AlertNote>(`/alerts/${id}/notes`, { method: 'POST', body: JSON.stringify({ text, author }) }),
+  schemes: (f: { status?: AlertStatus; kind?: SchemeKind } = {}) => request<SchemePage>(`/schemes${query({ ...f })}`),
+  scheme: (id: number) => request<SchemeDetail>(`/schemes/${id}`),
+  updateScheme: (id: number, status: AlertStatus) =>
+    request<Scheme>(`/schemes/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+  scanSchemes: () => request<{ scanned: number; found: number; new: number }>('/schemes/scan', { method: 'POST' }),
   ready: () => request<{ status: string; checks: Record<string, boolean> }>('/health/ready'),
 
   register: (body: { email: string; password: string; name: string }) =>

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { API_BASE } from '../api/client'
 import type { ChatMessage, Source } from '../api/types'
 import { streamSSE } from '../lib/sse'
+import { lang, localizeData, localizeText } from '../i18n'
 import { authHeaders } from '../session/store'
 
 export interface UIMessage extends ChatMessage {
@@ -12,7 +13,7 @@ export interface UIMessage extends ChatMessage {
 }
 
 /** Chat state machine over a streaming SSE endpoint, with cancellation. */
-export function useAnalystChat(alertId: number | null) {
+export function useAnalystChat(alertId: number | null, schemeId: number | null = null) {
   const [messages, setMessages] = useState<UIMessage[]>([])
   const [provider, setProvider] = useState<string | null>(null)
   const controller = useRef<AbortController | null>(null)
@@ -46,13 +47,13 @@ export function useAnalystChat(alertId: number | null) {
       try {
         await streamSSE(
           `${API_BASE}/analyst/chat`,
-          { alert_id: alertId, messages: payload },
+          { alert_id: alertId, scheme_id: schemeId, lang: lang(), messages: payload },
           ({ event, data }) => {
             const body = JSON.parse(data)
             if (event === 'meta') {
               setProvider(body.provider)
-              patch(assistant.id, (m) => ({ ...m, sources: body.sources }))
-            } else if (event === 'delta') patch(assistant.id, (m) => ({ ...m, content: m.content + body.text }))
+              patch(assistant.id, (m) => ({ ...m, sources: localizeData(body.sources) }))
+            } else if (event === 'delta') patch(assistant.id, (m) => ({ ...m, content: m.content + localizeText(body.text) }))
             else if (event === 'error') patch(assistant.id, (m) => ({ ...m, error: body.message }))
           },
           ac.signal,
@@ -64,7 +65,7 @@ export function useAnalystChat(alertId: number | null) {
         patch(assistant.id, (m) => ({ ...m, streaming: false }))
       }
     },
-    [alertId],
+    [alertId, schemeId],
   )
 
   useEffect(() => () => controller.current?.abort(), [])

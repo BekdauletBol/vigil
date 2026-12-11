@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { ApiError } from '../api/client'
 import { Icon } from '../components/Icon'
 import { useSession } from '../session/SessionProvider'
+import { _t, _tj } from '../i18n'
 
 export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const { login, register, enterDemo } = useSession()
@@ -15,7 +16,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const isRegister = mode === 'register'
 
   useEffect(() => {
-    document.title = `${isRegister ? 'Регистрация' : 'Вход'} · Vigil`
+    document.title = `${isRegister ? _t('Регистрация') : _t('Вход')} · Vigil`
     setError(null)
   }, [isRegister])
 
@@ -32,7 +33,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
         navigate('/app')
       }
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Не удалось связаться с сервером')
+      setError(err instanceof ApiError ? err.message : _t('Не удалось связаться с сервером'))
     } finally {
       setBusy(false)
     }
@@ -41,23 +42,21 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   return (
     <div className="auth">
       <Link to="/" className="auth__back">
-        <Icon name="chevronRight" size={14} style={{ transform: 'rotate(180deg)' }} />
-        На главную
-      </Link>
+        <Icon name="chevronRight" size={14} style={{ transform: 'rotate(180deg)' }} />{_tj('На главную')}</Link>
       <form className="auth__card" onSubmit={submit}>
         <span className="app-icon" style={{ width: 52, height: 52, borderRadius: 13, margin: '0 auto' }}>
           <Icon name="shield" size={28} strokeWidth={2.2} />
         </span>
-        <h1 className="title-1 center">{isRegister ? 'Создать аккаунт' : 'Вход в Vigil'}</h1>
+        <h1 className="title-1 center">{isRegister ? _t('Создать аккаунт') : _t('Вход в Vigil')}</h1>
         <p className="subhead center" style={{ margin: 0 }}>
-          {isRegister ? 'Личное пространство для ваших клиентов и операций.' : 'С возвращением.'}
+          {isRegister ? _t('Личное пространство для ваших клиентов и операций.') : _t('С возвращением.')}
         </p>
 
         <div className="list-group auth__fields">
           {isRegister && (
             <label className="field">
-              <span>Имя</span>
-              <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={80} autoComplete="name" placeholder="Бекдаулет" />
+              <span>{_tj('Имя')}</span>
+              <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={80} autoComplete="name" placeholder={_t('Бекдаулет')} />
             </label>
           )}
           <label className="field">
@@ -65,7 +64,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
             <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" placeholder="you@example.com" />
           </label>
           <label className="field">
-            <span>Пароль</span>
+            <span>{_tj('Пароль')}</span>
             <input
               type="password"
               value={password}
@@ -73,7 +72,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
               required
               minLength={isRegister ? 8 : 1}
               autoComplete={isRegister ? 'new-password' : 'current-password'}
-              placeholder={isRegister ? 'Минимум 8 символов' : ''}
+              placeholder={isRegister ? _t('Минимум 8 символов') : ''}
             />
           </label>
         </div>
@@ -86,12 +85,12 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
         )}
 
         <button type="submit" className="btn btn--filled btn--large" disabled={busy}>
-          {busy ? 'Подождите…' : isRegister ? 'Создать аккаунт' : 'Войти'}
+          {busy ? _t('Подождите…') : isRegister ? _t('Создать аккаунт') : _t('Войти')}
         </button>
 
         <p className="footnote center" style={{ margin: 0 }}>
-          {isRegister ? 'Уже есть аккаунт? ' : 'Нет аккаунта? '}
-          <Link to={isRegister ? '/login' : '/register'}>{isRegister ? 'Войти' : 'Зарегистрироваться'}</Link>
+          {isRegister ? _t('Уже есть аккаунт? ') : _t('Нет аккаунта? ')}
+          <Link to={isRegister ? '/login' : '/register'}>{isRegister ? _t('Войти') : _t('Зарегистрироваться')}</Link>
           {' · '}
           <button
             type="button"
@@ -100,9 +99,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
               enterDemo()
               navigate('/app')
             }}
-          >
-            Открыть демо
-          </button>
+          >{_tj('Открыть демо')}</button>
         </p>
       </form>
     </div>

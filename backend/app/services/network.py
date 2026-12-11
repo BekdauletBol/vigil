@@ -45,11 +45,17 @@ class NetworkRules:
     layer_max_gap: timedelta = timedelta(hours=3)
     layer_min_share: float = 0.1
     # Fan-in / fan-out: many senders, then the money leaves to one or two places.
-    fan_window: timedelta = timedelta(hours=24)
+    fan_window: timedelta = timedelta(hours=12)  # collection burst before the exit
     fan_min_senders: int = 5
     fan_min_share: float = 0.2  # collected volume >= 20% of threshold
-    fan_out_ratio: tuple[float, float] = (0.7, 1.15)  # outflow / inflow
-    fan_max_recipients: int = 2
+    fan_out_ratio: tuple[float, float] = (0.7, 1.15)  # main exit / inflow
+    fan_max_recipients: int = 2  # the exit is the 1-2 largest recipients
+    fan_exit_window: timedelta = timedelta(hours=1)  # the exit: x plus what follows it
+    fan_max_single_share: float = 0.35  # mules collect many small payments, not one big one
+    fan_similar_share: float = 0.75  # ...of similar size: this share of the value within 2x
+    fan_burst: float = (
+        3.0  # ...arriving at least this many times faster than the account's usual pace
+    )
     max_results: int = 200
 
 
@@ -227,10 +233,10 @@ def find_layering(edges: list[Edge], rules: NetworkRules) -> list[Scheme]:
 
 
 def find_fan_in_out(edges: list[Edge], rules: NetworkRules) -> list[Scheme]:
-    """A collector account: many senders in a short window, then out to one or two places.
+    """A collector account: many similar payments in, then almost all of it out at once.
 
-    Two-pointer sweep over each account's incoming and outgoing payments, linear in their
-    number, so a busy workspace stays cheap to scan.
+    Anchored on the exit: for every large outgoing payment, look back for the collection window
+    that it empties. Exits are rare, so a busy workspace stays cheap to scan.
     """
     incoming: dict[str, list[Edge]] = defaultdict(list)
     for e in edges:
@@ -241,73 +247,109 @@ def find_fan_in_out(edges: list[Edge], rules: NetworkRules) -> list[Scheme]:
     lo, hi = rules.fan_out_ratio
     schemes = []
 
-    for acc, ins in incoming.items():
-        outs = out.get(acc, [])
-        if not outs:
-            continue
-        ins.sort(key=lambda e: e.ts)
+    for acc, outs in out.items():
+        ins = sorted(incoming.get(acc, []), key=lambda e: e.ts)
         if len({e.src for e in ins}) < rules.fan_min_senders:
             continue
-        senders: Counter = Counter()
-        recipients: Counter = Counter()
-        inflow = outflow = 0.0
-        j = a = b = 0
-        best: tuple[int, tuple[int, int, int, int]] | None = None
-        for i in range(len(ins)):
-            while j < len(ins) and ins[j].ts - ins[i].ts <= rules.fan_window:
-                senders[ins[j].src] += 1
-                inflow += ins[j].amount
-                j += 1
-            start, end = ins[i].ts, ins[j - 1].ts + rules.fan_window
-            while b < len(outs) and outs[b].ts <= end:
-                recipients[outs[b].dst] += 1
-                outflow += outs[b].amount
-                b += 1
-            while a < b and outs[a].ts < start:
-                _dec(recipients, outs[a].dst)
-                outflow -= outs[a].amount
-                a += 1
-            if (
-                len(senders) >= rules.fan_min_senders
-                and inflow >= min_volume
-                and 0 < len(recipients) <= rules.fan_max_recipients
-                and lo * inflow <= outflow <= hi * inflow
-            ):
+        in_ts = [e.ts for e in ins]
+        out_ts = [e.ts for e in outs]
+        span_h = max((in_ts[-1] - in_ts[0]).total_seconds() / 3600, 24.0)
+        base_rate = len(ins) / span_h  # payments in per hour, over everything scanned
+        found: list[Scheme] = []
+        for x in outs:
+            if x.amount < min_volume * lo / rules.fan_max_recipients:
+                continue
+            # Exit: what x's recipient gets right after x, plus at most one other recipient.
+            after = outs[bisect_right(out_ts, x.ts - timedelta(microseconds=1)) :]
+            per: Counter = Counter()
+            for o in after:
+                if o.ts - x.ts > rules.fan_exit_window:
+                    break
+                per[o.dst] += o.amount
+            ranked = [(x.dst, per.pop(x.dst))]
+            if rules.fan_max_recipients > 1 and per:
+                ranked += per.most_common(1)
+            exits = [sum(v for _, v in ranked[:k]) for k in range(1, len(ranked) + 1)]
+            # Collection: grow the window backwards from x, check each start.
+            end = bisect_right(in_ts, x.ts)
+            first = bisect_right(in_ts, x.ts - rules.fan_window)
+            senders: set[str] = set()
+            inflow = 0.0
+            best: Scheme | None = None
+            best_key: tuple[float, int] = (0.0, 0)
+            for i in range(end - 1, first - 1, -1):
+                senders.add(ins[i].src)
+                inflow += ins[i].amount
+                if len(senders) < rules.fan_min_senders or inflow < min_volume:
+                    continue
+                k = next((k for k, v in enumerate(exits, 1) if lo * inflow <= v <= hi * inflow), 0)
+                if not k:
+                    continue
+                top = [r for r, _ in ranked[:k]]
+                window = ins[i:end]
+                if any(r in senders for r in top):
+                    continue
+                if max(e.amount for e in window) > rules.fan_max_single_share * inflow:
+                    continue
+                share, core = _similar(window)
+                similar = round(share, 2)
+                if similar < rules.fan_similar_share:
+                    continue
+                burst_h = max((core[-1].ts - core[0].ts).total_seconds() / 3600, 1 / 60)
+                if len(core) / burst_h < rules.fan_burst * base_rate:
+                    continue
+                # The tightest, most uniform collection wins; stray small payments stay out.
+                key = (similar, len(senders))
+                if best is not None and key <= best_key:
+                    continue
                 score = 55 + 3 * (len(senders) - rules.fan_min_senders)
-                score += 10 if len(recipients) == 1 else 0
-                exit_delay = outs[a].ts - ins[j - 1].ts
-                score += 8 if exit_delay <= timedelta(hours=12) else 0
-                if best is None or score > best[0]:
-                    best = (min(score, 95), (i, j, a, b))
-            _dec(senders, ins[i].src)
-            inflow -= ins[i].amount
-        if best:
-            schemes.append(_fan_scheme(acc, ins, outs, *best))
+                score += 10 if k == 1 else 0
+                score += 8 if exits[k - 1] >= 0.85 * inflow else 0
+                best, best_key = _fan_scheme(acc, window, after, min(score, 95), top, x, rules), key
+            if best:
+                found.append(best)
+        # Several collections through one account are separate schemes; overlapping ones are not.
+        taken: set[str] = set()
+        for sch in sorted(found, key=lambda sc: -sc.score):
+            ids = {e.id for e in sch.edges}
+            if not ids & taken:
+                schemes.append(sch)
+                taken |= ids
     return schemes
 
 
-def _dec(counter: Counter, key: str) -> None:
-    counter[key] -= 1
-    if counter[key] <= 0:
-        del counter[key]
+def _similar(window: list[Edge]) -> tuple[float, list[Edge]]:
+    """Payments of similar size and the share of the collected *value* they carry.
+
+    Value-weighted, so a few unrelated small payments to an active account don't hide a mule,
+    while one large payment among small ones does not look like collection.
+    """
+    amounts = sorted(e.amount for e in window)
+    total = sum(amounts)
+    acc, median = 0.0, amounts[-1]
+    for x in amounts:  # value-weighted median
+        acc += x
+        if acc >= total / 2:
+            median = x
+            break
+    similar = [e for e in window if median / 2 <= e.amount <= median * 2]
+    return sum(e.amount for e in similar) / total, similar
 
 
-def _fan_scheme(acc, ins, outs, score, bounds) -> Scheme:
-    i, j, a, b = bounds
-    window, exits = ins[i:j], outs[a:b]
+def _fan_scheme(acc, window, after, score, top, x, rules) -> Scheme:
+    exits = [o for o in after if o.dst in top and o.ts - x.ts <= rules.fan_exit_window]
     senders = sorted({e.src for e in window})
-    recipients = sorted({e.dst for e in exits})
     inflow = sum(e.amount for e in window)
     outflow = sum(e.amount for e in exits)
     return Scheme(
         kind=FAN,
-        accounts=[*senders, acc, *recipients],
+        accounts=[*senders, acc, *top],
         edges=[*window, *exits],
         score=score,
         facts={
             "collector": acc,
             "senders": len(senders),
-            "recipients": len(recipients),
+            "recipients": len(top),
             "inflow": round(inflow, 2),
             "outflow": round(outflow, 2),
             "out_pct": round(outflow / inflow * 100, 1),
@@ -318,14 +360,15 @@ def _fan_scheme(acc, ins, outs, score, bounds) -> Scheme:
 
 
 def detect(edges: list[Edge], rules: NetworkRules) -> list[Scheme]:
-    """All schemes, strongest first. A layering chain inside a found cycle is dropped."""
+    """All schemes, strongest first. A layering chain mostly made of a found ring is dropped."""
     cycles = find_cycles(edges, rules)
     cycle_sets = [frozenset(e.id for e in s.edges) for s in cycles]
-    layering = [
-        s
-        for s in find_layering(edges, rules)
-        if not any(frozenset(e.id for e in s.edges) <= c for c in cycle_sets)
-    ]
+
+    def mostly_in_cycle(s: Scheme) -> bool:
+        ids = {e.id for e in s.edges}
+        return any(len(ids & c) * 2 >= len(ids) for c in cycle_sets)
+
+    layering = [s for s in find_layering(edges, rules) if not mostly_in_cycle(s)]
     found = [*cycles, *layering, *find_fan_in_out(edges, rules)]
     found.sort(key=lambda s: (-s.score, s.first_ts))
     return found[: rules.max_results]

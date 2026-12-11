@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import type { GraphEdge, GraphNode } from '../api/types'
 import { formatKZT } from '../lib/format'
 import { OFFSHORE, riskColor } from '../lib/labels'
+import { _t, _tj } from '../i18n'
 
 const W = 760
 const H = 440
@@ -34,11 +35,11 @@ export function NetworkGraph({ nodes, edges }: { nodes: GraphNode[]; edges: Grap
   const maxAmount = Math.max(1, ...edges.map((e) => e.amount))
   const active = (e: GraphEdge) => hover !== null && (e.source === hover || e.target === hover)
 
-  if (nodes.length <= 1) return <div className="empty">Нет связей за последние 7 дней</div>
+  if (nodes.length <= 1) return <div className="empty">{_tj('Нет связей за последние 7 дней')}</div>
 
   return (
     <div className={`graph ${hover ? 'is-hovering' : ''}`}>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Граф связей контрагентов">
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={_t('Граф связей контрагентов')}>
         <defs>
           {/* userSpaceOnUse: arrow size stays fixed regardless of edge thickness */}
           <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
@@ -68,7 +69,7 @@ export function NetworkGraph({ nodes, edges }: { nodes: GraphNode[]; edges: Grap
               markerEnd="url(#arrow)"
             >
               <title>
-                {e.count} опер. · {formatKZT(e.amount)} · макс. риск {e.max_score}
+                {e.count}{_tj(' опер. · ')}{formatKZT(e.amount)}{_tj(' · макс. риск ')}{e.max_score}
               </title>
             </path>
           )
@@ -113,11 +114,11 @@ export function NetworkGraph({ nodes, edges }: { nodes: GraphNode[]; edges: Grap
         })}
       </svg>
       <div className="graph__legend">
-        <span><i style={{ background: 'var(--accent)' }} />Субъект</span>
-        <span><i style={{ background: 'var(--green)' }} />Низкий риск</span>
-        <span><i style={{ background: 'var(--orange)' }} />Средний</span>
-        <span><i style={{ background: 'var(--red)' }} />Высокий</span>
-        <span className="tertiary">Толщина — объём · стрелка — направление</span>
+        <span><i style={{ background: 'var(--accent)' }} />{_tj('Субъект')}</span>
+        <span><i style={{ background: 'var(--green)' }} />{_tj('Низкий риск')}</span>
+        <span><i style={{ background: 'var(--orange)' }} />{_tj('Средний')}</span>
+        <span><i style={{ background: 'var(--red)' }} />{_tj('Высокий')}</span>
+        <span className="tertiary">{_tj('Толщина — объём · стрелка — направление')}</span>
       </div>
     </div>
   )

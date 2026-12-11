@@ -56,3 +56,46 @@ async def test_status_workflow(client):
 
 async def test_unknown_scheme_is_404(client):
     assert (await client.get("/api/v1/schemes/999999")).status_code == 404
+
+
+def _sse_text(body: str) -> tuple[dict, str]:
+    import json
+
+    meta, text, event = {}, "", ""
+    for line in body.splitlines():
+        if line.startswith("event:"):
+            event = line[6:].strip()
+        elif line.startswith("data:"):
+            data = json.loads(line[5:].strip())
+            if event == "meta":
+                meta = data
+            elif event == "delta":
+                text += data["text"]
+    return meta, text
+
+
+async def test_analyst_explains_a_scheme_in_english(client):
+    sid = (await client.get("/api/v1/schemes", params={"kind": "fan_in_out"})).json()["items"][0][
+        "id"
+    ]
+    r = await client.post(
+        "/api/v1/analyst/chat",
+        json={"scheme_id": sid, "lang": "en", "messages": [{"role": "user", "content": "Explain"}]},
+    )
+    assert r.status_code == 200
+    meta, text = _sse_text(r.text)
+    assert meta["scheme_id"] == sid
+    assert any("mule" in s["doc"] or "Money mules" in s["section"] for s in meta["sources"])
+    assert "Money mule" in text and "Next steps" in text
+
+
+async def test_analyst_scheme_report_in_russian(client):
+    sid = (await client.get("/api/v1/schemes", params={"kind": "layering"})).json()["items"][0][
+        "id"
+    ]
+    r = await client.post(
+        "/api/v1/analyst/chat",
+        json={"scheme_id": sid, "messages": [{"role": "user", "content": "Разбери"}]},
+    )
+    _, text = _sse_text(r.text)
+    assert "Цепочка быстрого транзита" in text

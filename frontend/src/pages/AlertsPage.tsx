@@ -9,6 +9,7 @@ import { Empty, Page } from '../components/Layout'
 import { formatKZT, formatRelative } from '../lib/format'
 import { SEVERITY, STATUS } from '../lib/labels'
 import { AlertSheet } from './AlertSheet'
+import { _t, _tj } from '../i18n'
 
 type StatusFilter = AlertStatus | 'all'
 type SeverityFilter = Severity | 'all'
@@ -49,38 +50,38 @@ export function AlertsPage() {
 
   return (
     <Page
-      title="Алерты"
-      subtitle={data ? `${data.total} в выборке${isFetching ? ' · обновление…' : ''}` : 'Загрузка…'}
+      title={_t('Алерты')}
+      subtitle={data ? _t('{0} в выборке{1}', data.total, isFetching ? _t(' · обновление…') : '') : _t('Загрузка…')}
     >
       <div className="toolbar">
         <SegmentedControl
-          label="Статус"
+          label={_t('Статус')}
           className="segmented--scroll"
           value={status}
           onChange={(v) => setParam('status', v, 'open')}
           options={[
             ...(['open', 'investigating', 'escalated', 'closed'] as const).map((s) => ({ value: s, label: STATUS[s], count: counts?.[s] })),
-            { value: 'all' as const, label: 'Все', count: total },
+            { value: 'all' as const, label: _t('Все'), count: total },
           ]}
         />
         <SegmentedControl
-          label="Уровень"
+          label={_t('Уровень')}
           value={severity}
           onChange={(v) => setParam('severity', v, 'all')}
           options={[
-            { value: 'all', label: 'Любой' },
+            { value: 'all', label: _t('Любой') },
             { value: 'critical', label: SEVERITY.critical },
             { value: 'high', label: SEVERITY.high },
             { value: 'medium', label: SEVERITY.medium },
           ]}
         />
-        <SearchField value={q} onChange={(v) => setParam('q', v, '')} placeholder="Клиент, типология или #номер" />
+        <SearchField value={q} onChange={(v) => setParam('q', v, '')} placeholder={_t('Клиент, типология или #номер')} />
       </div>
 
       <section className="card card--flush" aria-busy={isLoading}>
         {isLoading &&
           Array.from({ length: 6 }, (_, i) => <div key={i} className="skeleton" style={{ height: 44, margin: '14px 18px' }} />)}
-        {data && data.items.length === 0 && <Empty icon="checkCircle" title="Алертов нет" text="По заданным фильтрам ничего не найдено" />}
+        {data && data.items.length === 0 && <Empty icon="checkCircle" title={_t('Алертов нет')} text={_t('По заданным фильтрам ничего не найдено')} />}
         {data?.items.map((a) => (
           <button
             key={a.id}
@@ -114,7 +115,7 @@ export function AlertsPage() {
                   <span className="footnote truncate">{a.assignee}</span>
                 </>
               ) : (
-                <span className="footnote tertiary">Не назначен</span>
+                <span className="footnote tertiary">{_tj('Не назначен')}</span>
               )}
             </span>
             <Icon name="chevronRight" size={14} className="list-row__chevron hide-sm" />

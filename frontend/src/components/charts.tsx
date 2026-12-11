@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { _t } from '../i18n'
 
 function useWidth<T extends HTMLElement>() {
   const ref = useRef<T>(null)
@@ -82,7 +83,7 @@ export function AreaChart({
         width={width}
         height={height}
         role="img"
-        aria-label="График операций"
+        aria-label={_t('График операций')}
         onMouseMove={(e) => {
           const r = e.currentTarget.getBoundingClientRect()
           const i = Math.round((e.clientX - r.left - pad.left) / step)
@@ -174,7 +175,7 @@ export function ActivityRings({ rings, size = 150 }: { rings: Ring[]; size?: num
   const gap = stroke * 0.18
   return (
     <div className="rings">
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label="Кольца активности">
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={_t('Кольца активности')}>
         {rings.map((r, i) => {
           const radius = size / 2 - stroke / 2 - i * (stroke + gap)
           const c = 2 * Math.PI * radius
@@ -231,7 +232,7 @@ export function RiskGauge({ score, size = 96, color }: { score: number; size?: n
   const r = size / 2 - 8
   const c = Math.PI * r
   return (
-    <svg width={size} height={size * 0.62} viewBox={`0 0 ${size} ${size * 0.62}`} role="img" aria-label={`Риск ${score} из 100`}>
+    <svg width={size} height={size * 0.62} viewBox={`0 0 ${size} ${size * 0.62}`} role="img" aria-label={_t('Риск {0} из 100', score)}>
       <path d={`M8,${size / 2} A${r},${r} 0 0 1 ${size - 8},${size / 2}`} fill="none" stroke="var(--fill-3)" strokeWidth={9} strokeLinecap="round" />
       <path
         d={`M8,${size / 2} A${r},${r} 0 0 1 ${size - 8},${size / 2}`}

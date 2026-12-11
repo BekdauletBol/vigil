@@ -16,9 +16,12 @@ import { ClientsPage } from './pages/ClientsPage'
 import { LandingPage } from './pages/LandingPage'
 import { LivePage } from './pages/LivePage'
 import { OverviewPage } from './pages/OverviewPage'
+import { KIND } from './pages/SchemesPage'
+import { SchemesPage } from './pages/SchemesPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { useSession } from './session/SessionProvider'
 import { usePrefs } from './theme/PrefsProvider'
+import { _t } from './i18n'
 
 export function App() {
   return (
@@ -57,7 +60,7 @@ function useSessionWithPrefs() {
   return {
     ...session,
     setAnalystDefault: (name: string) => {
-      if (prefs.analystName === 'Аналитик') setPref('analystName', name)
+      if (prefs.analystName === _t('Аналитик')) setPref('analystName', name)
     },
   }
 }
@@ -79,16 +82,29 @@ function AppShell({ workspaceId }: { workspaceId: number }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  useServerEvents(workspaceId, (alert: Alert) => {
-    if (!prefs.notifications || (alert.severity !== 'critical' && alert.severity !== 'high')) return
-    toast({
-      title: `Новый алерт #${alert.id} · ${SEVERITY[alert.severity]}`,
-      text: `${alert.account.name} — ${alert.typology}, ${formatKZT(alert.transaction.amount, { compact: true })}`,
-      icon: 'alert',
-      color: alert.severity === 'critical' ? 'var(--pink)' : 'var(--red)',
-      onClick: () => navigate(`/app/alerts/${alert.id}`),
-    })
-  })
+  useServerEvents(
+    workspaceId,
+    (alert: Alert) => {
+      if (!prefs.notifications || (alert.severity !== 'critical' && alert.severity !== 'high')) return
+      toast({
+        title: _t('Новый алерт #{0} · {1}', alert.id, SEVERITY[alert.severity]),
+        text: `${alert.account.name} — ${alert.typology}, ${formatKZT(alert.transaction.amount, { compact: true })}`,
+        icon: 'alert',
+        color: alert.severity === 'critical' ? 'var(--pink)' : 'var(--red)',
+        onClick: () => navigate(`/app/alerts/${alert.id}`),
+      })
+    },
+    (scheme) => {
+      if (!prefs.notifications) return
+      toast({
+        title: _t('New network scheme #{0} · {1}', scheme.id, KIND[scheme.kind].label),
+        text: _t('Risk {0}/100 · {1} moved', scheme.score, formatKZT(scheme.total_amount, { compact: true })),
+        icon: 'network',
+        color: 'var(--purple)',
+        onClick: () => navigate(`/app/schemes/${scheme.id}`),
+      })
+    },
+  )
 
   return (
     <div className="app">
@@ -100,6 +116,8 @@ function AppShell({ workspaceId }: { workspaceId: number }) {
           <Route path="live" element={<LivePage />} />
           <Route path="alerts" element={<AlertsPage />} />
           <Route path="alerts/:id" element={<AlertsPage />} />
+          <Route path="schemes" element={<SchemesPage />} />
+          <Route path="schemes/:id" element={<SchemesPage />} />
           <Route path="clients" element={<ClientsPage />} />
           <Route path="analyst" element={<AnalystPage />} />
           <Route path="settings" element={<SettingsPage />} />

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Icon } from './Icon'
+import { _t } from '../i18n'
 
 export interface SegmentOption<T extends string> {
   value: T
@@ -74,7 +75,7 @@ export function Switch({ checked, onChange, label }: { checked: boolean; onChang
 export function SearchField({
   value,
   onChange,
-  placeholder = 'Поиск',
+  placeholder = _t('Поиск'),
   autoFocus,
 }: {
   value: string
@@ -95,7 +96,7 @@ export function SearchField({
         onKeyDown={(e) => e.key === 'Escape' && onChange('')}
       />
       {value && (
-        <button type="button" className="search__clear" aria-label="Очистить" onClick={() => onChange('')}>
+        <button type="button" className="search__clear" aria-label={_t('Очистить')} onClick={() => onChange('')}>
           <Icon name="xmark" size={11} strokeWidth={3} />
         </button>
       )}

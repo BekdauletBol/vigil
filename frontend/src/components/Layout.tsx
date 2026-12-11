@@ -6,6 +6,7 @@ import { useSession } from '../session/SessionProvider'
 import { Avatar } from './badges'
 import { Icon, type IconName } from './Icon'
 import { WorkspaceSwitcher } from './WorkspaceSwitcher'
+import { _t, _tj } from '../i18n'
 
 interface NavEntry {
   to: string
@@ -17,27 +18,28 @@ interface NavEntry {
 
 export const NAV: { section: string; items: NavEntry[] }[] = [
   {
-    section: 'Мониторинг',
+    section: _t('Мониторинг'),
     items: [
-      { to: '/app', label: 'Обзор', short: 'Обзор', icon: 'grid' },
-      { to: '/app/live', label: 'Live-лента', short: 'Live', icon: 'waveform' },
-      { to: '/app/alerts', label: 'Алерты', short: 'Алерты', icon: 'alert', badge: 'alerts' },
-      { to: '/app/clients', label: 'Клиенты', short: 'Клиенты', icon: 'people' },
+      { to: '/app', label: _t('Обзор'), short: _t('Обзор'), icon: 'grid' },
+      { to: '/app/live', label: _t('Live-лента'), short: 'Live', icon: 'waveform' },
+      { to: '/app/alerts', label: _t('Алерты'), short: _t('Алерты'), icon: 'alert', badge: 'alerts' },
+      { to: '/app/schemes', label: _t('Network schemes'), short: _t('Schemes'), icon: 'network' },
+      { to: '/app/clients', label: _t('Клиенты'), short: _t('Клиенты'), icon: 'people' },
     ],
   },
-  { section: 'Инструменты', items: [{ to: '/app/analyst', label: 'AI-аналитик', short: 'AI', icon: 'sparkles' }] },
-  { section: 'Система', items: [{ to: '/app/settings', label: 'Настройки', short: 'Настройки', icon: 'gear' }] },
+  { section: _t('Инструменты'), items: [{ to: '/app/analyst', label: _t('AI-аналитик'), short: 'AI', icon: 'sparkles' }] },
+  { section: _t('Система'), items: [{ to: '/app/settings', label: _t('Настройки'), short: _t('Настройки'), icon: 'gear' }] },
 ]
 
 export function LivePill() {
   const { status, latency, paused, rate } = useLive()
   const label =
-    paused ? 'Пауза' : status === 'open' ? `Live · ${rate}/мин` : status === 'closed' ? 'Нет связи' : 'Подключение…'
+    paused ? _t('Пауза') : status === 'open' ? _t('Live · {0}/мин', rate) : status === 'closed' ? _t('Нет связи') : _t('Подключение…')
   return (
-    <span className="live-pill" data-status={paused ? 'paused' : status} title={latency !== null ? `Задержка ${latency} мс` : undefined}>
+    <span className="live-pill" data-status={paused ? 'paused' : status} title={latency !== null ? _t('Задержка {0} мс', latency) : undefined}>
       <span className="live-pill__dot" />
       {label}
-      {status === 'open' && latency !== null && !paused && <span className="tertiary">{latency} мс</span>}
+      {status === 'open' && latency !== null && !paused && <span className="tertiary">{latency}{_tj(' мс')}</span>}
     </span>
   )
 }
@@ -46,7 +48,7 @@ export function Sidebar({ onSearch }: { onSearch: () => void }) {
   const { data: stats } = useStats()
   const { user } = useSession()
   return (
-    <aside className="sidebar" aria-label="Навигация">
+    <aside className="sidebar" aria-label={_t('Навигация')}>
       <div className="sidebar__brand">
         <span className="app-icon">
           <Icon name="shield" size={20} strokeWidth={2.2} />
@@ -58,9 +60,7 @@ export function Sidebar({ onSearch }: { onSearch: () => void }) {
       </div>
       <WorkspaceSwitcher />
       <button type="button" className="sidebar__search" onClick={onSearch}>
-        <Icon name="search" size={15} />
-        Поиск и команды
-        <kbd>⌘K</kbd>
+        <Icon name="search" size={15} />{_tj('Поиск и команды')}<kbd>⌘K</kbd>
       </button>
       <nav>
         {NAV.map((group) => (
@@ -79,10 +79,10 @@ export function Sidebar({ onSearch }: { onSearch: () => void }) {
       <div className="sidebar__footer">
         <LivePill />
         <div className="user-chip">
-          <Avatar name={user?.name ?? 'Гость'} size={30} />
+          <Avatar name={user?.name ?? _t('Гость')} size={30} />
           <div style={{ minWidth: 0 }}>
-            <div className="headline truncate" style={{ fontSize: 13.5 }}>{user?.name ?? 'Гость'}</div>
-            <div className="caption truncate">{user?.email ?? 'Без входа · демо'}</div>
+            <div className="headline truncate" style={{ fontSize: 13.5 }}>{user?.name ?? _t('Гость')}</div>
+            <div className="caption truncate">{user?.email ?? _t('Без входа · демо')}</div>
           </div>
         </div>
       </div>
@@ -93,7 +93,7 @@ export function Sidebar({ onSearch }: { onSearch: () => void }) {
 export function TabBar() {
   const { data: stats } = useStats()
   return (
-    <nav className="tabbar" aria-label="Разделы">
+    <nav className="tabbar" aria-label={_t('Разделы')}>
       {NAV.flatMap((g) => g.items).map((item) => (
         <NavLink key={item.to} to={item.to} end={item.to === '/app'}>
           <Icon name={item.icon} size={24} strokeWidth={1.7} />

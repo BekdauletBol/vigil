@@ -4,6 +4,7 @@ import { api, ApiError } from '../api/client'
 import { useSession } from '../session/SessionProvider'
 import { Icon } from './Icon'
 import { useToast } from './Toasts'
+import { _t, _tj } from '../i18n'
 
 /** Popover in the sidebar: current workspace, the others, and account actions. */
 export function WorkspaceSwitcher() {
@@ -32,7 +33,7 @@ export function WorkspaceSwitcher() {
   }
 
   const create = async () => {
-    const name = window.prompt('Название пространства', 'Новое пространство')?.trim()
+    const name = window.prompt(_t('Название пространства'), _t('Новое пространство'))?.trim()
     if (!name) return
     try {
       const ws = await api.createWorkspace(name)
@@ -41,7 +42,7 @@ export function WorkspaceSwitcher() {
       setOpen(false)
       navigate('/app/clients')
     } catch (e) {
-      toast({ title: 'Не удалось создать', text: e instanceof ApiError ? e.message : String(e), icon: 'alert', color: 'var(--red)' })
+      toast({ title: _t('Не удалось создать'), text: e instanceof ApiError ? e.message : String(e), icon: 'alert', color: 'var(--red)' })
     }
   }
 
@@ -50,21 +51,21 @@ export function WorkspaceSwitcher() {
       <button type="button" className="ws-switcher__button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <span className="ws-switcher__dot" data-kind={workspace?.kind ?? 'demo'} />
         <span className="truncate" style={{ flex: 1, textAlign: 'left' }}>
-          {workspace?.name ?? 'Демо-банк'}
+          {workspace?.name ?? _t('Демо-банк')}
         </span>
-        {workspace?.kind !== 'private' && <span className="badge st-escalated">Демо</span>}
+        {workspace?.kind !== 'private' && <span className="badge st-escalated">{_tj('Демо')}</span>}
         <Icon name="chevronDown" size={13} />
       </button>
       {open && (
         <div className="ws-menu" role="menu">
-          <div className="palette__group">Пространства</div>
+          <div className="palette__group">{_tj('Пространства')}</div>
           {workspaces.map((w) => (
             <button key={w.id} type="button" role="menuitemradio" aria-checked={w.id === workspace?.id} className="ws-menu__item" onClick={() => go(w.id)}>
               <span className="ws-switcher__dot" data-kind={w.kind} />
               <span className="truncate" style={{ flex: 1 }}>
                 {w.name}
               </span>
-              <span className="caption">{w.kind === 'demo' ? 'демо' : `${w.accounts} кл.`}</span>
+              <span className="caption">{w.kind === 'demo' ? _t('демо') : _t('{0} кл.', w.accounts)}</span>
               {w.id === workspace?.id && <Icon name="check" size={14} style={{ color: 'var(--accent)' }} />}
             </button>
           ))}
@@ -72,9 +73,7 @@ export function WorkspaceSwitcher() {
           {user ? (
             <>
               <button type="button" className="ws-menu__item" onClick={create}>
-                <Icon name="comment" size={15} />
-                Новое пространство
-              </button>
+                <Icon name="comment" size={15} />{_tj('Новое пространство')}</button>
               <button
                 type="button"
                 className="ws-menu__item"
@@ -83,20 +82,15 @@ export function WorkspaceSwitcher() {
                   navigate('/')
                 }}
               >
-                <Icon name="arrowRight" size={15} />
-                Выйти ({user.email})
+                <Icon name="arrowRight" size={15} />{_tj('Выйти (')}{user.email})
               </button>
             </>
           ) : (
             <>
               <button type="button" className="ws-menu__item" onClick={() => navigate('/register')}>
-                <Icon name="person" size={15} />
-                Создать аккаунт
-              </button>
+                <Icon name="person" size={15} />{_tj('Создать аккаунт')}</button>
               <button type="button" className="ws-menu__item" onClick={() => navigate('/login')}>
-                <Icon name="arrowRight" size={15} />
-                Войти
-              </button>
+                <Icon name="arrowRight" size={15} />{_tj('Войти')}</button>
             </>
           )}
         </div>
@@ -115,8 +109,7 @@ export function DemoBanner() {
     <div className="demo-banner">
       <Icon name="eye" size={15} />
       <span>
-        <b>Демо-режим.</b> Данные синтетические и общие для всех посетителей.
-      </span>
+        <b>{_tj('Демо-режим.')}</b>{_tj(' Данные синтетические и общие для всех посетителей.')}</span>
       <button
         type="button"
         className="btn btn--filled"
@@ -128,7 +121,7 @@ export function DemoBanner() {
           } else navigate(user ? '/app/clients' : '/register')
         }}
       >
-        {own ? 'Моё пространство' : 'Создать своё'}
+        {own ? _t('Моё пространство') : _t('Создать своё')}
       </button>
     </div>
   )

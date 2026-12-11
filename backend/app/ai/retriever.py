@@ -99,10 +99,12 @@ class Retriever:
 
 
 @lru_cache
-def get_retriever() -> Retriever:
+def get_retriever(lang: str = "ru") -> Retriever:
+    """Russian documents live in the folder itself, English ones in `en/`."""
+    folder = KNOWLEDGE_DIR / "en" if lang == "en" else KNOWLEDGE_DIR
     chunks = [
         chunk
-        for path in sorted(KNOWLEDGE_DIR.glob("*.md"))
+        for path in sorted(folder.glob("*.md"))
         for chunk in split_markdown(path.stem, path.read_text(encoding="utf-8"))
     ]
     return Retriever(chunks)

@@ -158,7 +158,7 @@ async def run_embedded(settings, bus) -> None:
             task = asyncio.create_task(play_scheme(DEMO_WORKSPACE_ID, accounts, rng, settings, bus))
             schemes.add(task)
             task.add_done_callback(schemes.discard)
-            next_scheme = loop.time() + rng.uniform(240, 480)
+            next_scheme = loop.time() + rng.uniform(480, 900)
         await _emit(DEMO_WORKSPACE_ID, accounts, rng, settings, bus)
         await asyncio.sleep(rng.expovariate(settings.simulator_rate))
 

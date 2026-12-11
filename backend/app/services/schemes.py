@@ -69,8 +69,9 @@ async def scan(
         )
     )
     new = [s for s in found if s.fingerprint not in known]
+    rows = []
     for s in new:
-        session.add(
+        rows.append(
             Scheme(
                 workspace_id=workspace_id,
                 kind=s.kind,
@@ -86,13 +87,23 @@ async def scan(
                 last_ts=s.last_ts,
             )
         )
-    if new:
+    if rows:
+        session.add_all(rows)
         await session.commit()
         if bus is not None:
-            for s in new:
+            for row in rows:
                 await bus.publish(
                     alerts_channel(workspace_id),
-                    {"type": "scheme.created", "data": {"kind": s.kind, "score": s.score}},
+                    {
+                        "type": "scheme.created",
+                        "data": {
+                            "id": row.id,
+                            "kind": row.kind,
+                            "score": row.score,
+                            "severity": row.severity.value,
+                            "total_amount": float(row.total_amount),
+                        },
+                    },
                 )
         log.info("workspace %s: %d new network schemes", workspace_id, len(new))
     return ScanResult(scanned=len(edges), found=len(found), new=len(new))

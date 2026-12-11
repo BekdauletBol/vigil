@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { _t } from '../i18n'
 
 export type Appearance = 'system' | 'light' | 'dark'
 export const ACCENTS = ['blue', 'indigo', 'purple', 'pink', 'orange', 'green', 'teal'] as const
@@ -17,7 +18,7 @@ const DEFAULTS: Prefs = {
   accent: 'blue',
   reduceMotion: false,
   notifications: true,
-  analystName: 'Аналитик',
+  analystName: _t('Аналитик'),
 }
 const KEY = 'vigil.prefs'
 

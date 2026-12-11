@@ -188,6 +188,8 @@ class ChatMessage(BaseModel):
 
 class ChatRequest(BaseModel):
     alert_id: int | None = None
+    scheme_id: int | None = None  # a network scheme instead of a single-transaction alert
+    lang: Literal["ru", "en"] = "ru"
     messages: list[ChatMessage] = Field(min_length=1, max_length=40)
 
 

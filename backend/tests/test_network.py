@@ -132,3 +132,20 @@ def test_random_benign_traffic_is_quiet():
 def test_two_hop_return_is_not_round_tripping():
     # Loan out and back: common and legitimate, not flagged on its own.
     assert find_cycles([e("A", "B", 9_000_000, 0), e("B", "A", 8_950_000, 5)], RULES) == []
+
+
+def test_mule_with_other_small_payments_is_still_found():
+    ins = [e(f"P{i}", "MULE", 300_000, i * 0.4) for i in range(8)]
+    noise = [e("MULE", f"SHOP{i}", 5_000, 1 + i * 0.3) for i in range(6)]
+    cash_out = [e("MULE", "EXCH", 2_150_000, 5)]
+    found = find_fan_in_out([*ins, *noise, *cash_out], RULES)
+    assert len(found) == 1
+    assert found[0].accounts[-1] == "EXCH"
+    assert found[0].facts["recipients"] == 1
+
+
+def test_one_big_payment_in_is_not_a_mule():
+    ins = [e(f"P{i}", "ACC", 50_000, i * 0.2) for i in range(6)]
+    big = [e("RICH", "ACC", 1_500_000, 1)]
+    out = [e("ACC", "EXIT", 1_700_000, 2)]
+    assert find_fan_in_out([*ins, *big, *out], RULES) == []

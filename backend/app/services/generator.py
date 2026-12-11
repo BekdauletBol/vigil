@@ -196,7 +196,7 @@ def network_scheme(
             amount, at = keep(amount), at + minute * rng.uniform(40, 200)
         return out
 
-    if kind == "layering" and len(legal) >= 3:
+    if kind == "layering" and len(legal) >= 4:
         source = rng.choice(foreign or legal)
         hops = rng.sample([a for a in legal if a is not source], 3)
         path = [source, *hops, rng.choice(offshore)]
@@ -208,15 +208,15 @@ def network_scheme(
         return out
 
     if kind == "fan_in_out" and len(people) >= 9:
-        mule, *senders = rng.sample(people, rng.randint(7, 10))
+        mule, *senders = rng.sample(people, rng.randint(8, 11))
         out, at, total = [], start, 0.0
         for s in senders:
             amount = round(threshold * rng.uniform(0.03, 0.06), -3)
             total += amount
             out.append(tx(s, mule, amount, rng.choice(["p2p", "card"]), at, "Перевод"))
-            at += minute * rng.uniform(10, 50)
+            at += minute * rng.uniform(2, 10)
         exit_to = rng.choice(offshore)
-        at += minute * rng.uniform(30, 180)
+        at += minute * rng.uniform(20, 90)
         cash_out = round(total * rng.uniform(0.86, 0.95), -3)
         out.append(tx(mule, exit_to, cash_out, "crypto", at, "Пополнение счёта"))
         return out
