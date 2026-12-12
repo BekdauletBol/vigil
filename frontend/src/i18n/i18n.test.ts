@@ -41,3 +41,11 @@ describe('i18n', () => {
     expect(plural(21, ['case', 'cases', 'cases'])).toBe('cases')
   })
 })
+
+describe('streamed text', () => {
+  afterEach(() => _setLangForTests('ru'))
+  it('translates a legal form at the end of a streamed chunk', () => {
+    _setLangForTests('en')
+    expect(localizeText('Деньги ушли со счёта ИП')).toMatch(/IE$/)
+  })
+})
