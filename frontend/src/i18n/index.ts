@@ -80,9 +80,9 @@ export function transliterate(s: string): string {
 }
 
 const LEGAL_FORMS: [RegExp, string][] = [
-  [/(^|[\s([])ТОО(?=\s|$)/gu, '$1LLP'],
-  [/(^|[\s([])АО(?=\s|$)/gu, '$1JSC'],
-  [/(^|[\s([])ИП(?=\s|$)/gu, '$1IE'],
+  [/(^|[\s([*_«"])ТОО(?=\s|$)/gu, '$1LLP'],
+  [/(^|[\s([*_«"])АО(?=\s|$)/gu, '$1JSC'],
+  [/(^|[\s([*_«"])ИП(?=\s|$)/gu, '$1IE'],
 ]
 
 /** Server text in English mode: known phrases translated, names transliterated. */

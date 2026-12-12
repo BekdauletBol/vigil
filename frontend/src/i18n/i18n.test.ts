@@ -49,3 +49,11 @@ describe('streamed text', () => {
     expect(localizeText('Деньги ушли со счёта ИП')).toMatch(/IE$/)
   })
 })
+
+describe('markdown around names', () => {
+  afterEach(() => _setLangForTests('ru'))
+  it('translates a legal form right after bold markers', () => {
+    _setLangForTests('en')
+    expect(localizeText('Деньги ушли со счёта **ИП «Есенова»**')).toBe('Dengi ushli so schyota **IE «Esenova»**')
+  })
+})
