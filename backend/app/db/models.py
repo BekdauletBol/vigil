@@ -191,3 +191,41 @@ class AlertNote(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     alert: Mapped[Alert] = relationship(back_populates="notes")
+
+
+class Scheme(Base):
+    """A laundering pattern found across several transactions (see services/network.py)."""
+
+    __tablename__ = "schemes"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "fingerprint", name="uq_schemes_workspace_fingerprint"),
+        Index("ix_schemes_workspace_detected", "workspace_id", "detected_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    workspace_id: Mapped[int] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(20))  # cycle | fan_in_out | layering
+    fingerprint: Mapped[str] = mapped_column(String(32))
+    severity: Mapped[Severity] = mapped_column(
+        Enum(Severity, native_enum=False, length=20, values_callable=lambda x: [m.value for m in x])
+    )
+    status: Mapped[AlertStatus] = mapped_column(
+        Enum(
+            AlertStatus,
+            native_enum=False,
+            length=20,
+            values_callable=lambda x: [m.value for m in x],
+        ),
+        default=AlertStatus.open,
+    )
+    score: Mapped[int] = mapped_column(Integer)
+    accounts: Mapped[list[str]] = mapped_column(JSON)  # account ids in flow order
+    tx_ids: Mapped[list[str]] = mapped_column(JSON)  # transaction ids in flow order
+    facts: Mapped[dict] = mapped_column(JSON, default=dict)
+    total_amount: Mapped[Decimal] = mapped_column(Numeric(18, 2))
+    first_ts: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_ts: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    detected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )

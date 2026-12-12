@@ -35,7 +35,7 @@ describe('useAnalystChat', () => {
     expect(result.current.provider).toBe('mock')
 
     const body = JSON.parse(fetchMock.mock.calls[0]![1]!.body as string)
-    expect(body).toEqual({ alert_id: 42, messages: [{ role: 'user', content: 'Что это?' }] })
+    expect(body).toEqual({ alert_id: 42, scheme_id: null, lang: 'ru', messages: [{ role: 'user', content: 'Что это?' }] })
   })
 
   it('surfaces server errors on the message', async () => {

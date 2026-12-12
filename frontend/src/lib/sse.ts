@@ -1,3 +1,4 @@
+import { _t } from '../i18n'
 export interface SSEEvent {
   event: string
   data: string
@@ -58,7 +59,7 @@ export async function streamSSE(
     body: JSON.stringify(body),
     signal,
   })
-  if (!res.ok || !res.body) throw new Error(`Ошибка ${res.status}`)
+  if (!res.ok || !res.body) throw new Error(_t('Ошибка {0}', res.status))
   const parser = createSSEParser(onEvent)
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader()
   for (;;) {

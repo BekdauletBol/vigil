@@ -6,6 +6,7 @@ import { formatKZT } from '../lib/format'
 import { usePrefs } from '../theme/PrefsProvider'
 import { Icon, type IconName } from './Icon'
 import { NAV } from './Layout'
+import { _t, _tj, lang, setLang } from '../i18n'
 
 interface Command {
   id: string
@@ -30,7 +31,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     const go = (to: string) => () => navigate(to)
     const pages: Command[] = NAV.flatMap((g) => g.items).map((i) => ({
       id: `page:${i.to}`,
-      group: 'Разделы',
+      group: _t('Разделы'),
       label: i.label,
       icon: i.icon,
       color: 'var(--blue)',
@@ -39,14 +40,22 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     const actions: Command[] = [
       {
         id: 'theme',
-        group: 'Действия',
-        label: prefs.appearance === 'dark' ? 'Светлая тема' : 'Тёмная тема',
+        group: _t('Действия'),
+        label: prefs.appearance === 'dark' ? _t('Светлая тема') : _t('Тёмная тема'),
         icon: prefs.appearance === 'dark' ? 'sun' : 'moon',
         color: 'var(--indigo)',
         run: () => setPref('appearance', prefs.appearance === 'dark' ? 'light' : 'dark'),
       },
-      { id: 'ask', group: 'Действия', label: 'Спросить AI-аналитика', icon: 'sparkles', color: 'var(--purple)', run: go('/app/analyst') },
-      { id: 'docs', group: 'Действия', label: 'Открыть документацию API', hint: 'Swagger UI', icon: 'doc', color: 'var(--gray)', run: () => window.open('/api/docs', '_blank') },
+      {
+        id: 'lang',
+        group: _t('Действия'),
+        label: lang() === 'en' ? 'Русский язык' : 'English language',
+        icon: 'globe',
+        color: 'var(--blue)',
+        run: () => setLang(lang() === 'en' ? 'ru' : 'en'),
+      },
+      { id: 'ask', group: _t('Действия'), label: _t('Спросить AI-аналитика'), icon: 'sparkles', color: 'var(--purple)', run: go('/app/analyst') },
+      { id: 'docs', group: _t('Действия'), label: _t('Открыть документацию API'), hint: 'Swagger UI', icon: 'doc', color: 'var(--gray)', run: () => window.open('/api/docs', '_blank') },
     ]
     const needle = q.trim().toLowerCase()
     const match = (c: Command) => !needle || c.label.toLowerCase().includes(needle)
@@ -54,7 +63,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       needle.length >= 2
         ? (data?.items ?? []).slice(0, 6).map((a) => ({
             id: `alert:${a.id}`,
-            group: 'Алерты',
+            group: _t('Алерты'),
             label: `#${a.id} · ${a.account.name}`,
             hint: `${a.typology} · ${formatKZT(a.transaction.amount, { compact: true })}`,
             icon: 'alert' as const,
@@ -84,14 +93,14 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   let lastGroup = ''
   return createPortal(
     <div className="backdrop palette-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="palette" role="dialog" aria-modal="true" aria-label="Поиск и команды">
+      <div className="palette" role="dialog" aria-modal="true" aria-label={_t('Поиск и команды')}>
         <div className="palette__input">
           <Icon name="search" size={22} />
           <input
             autoFocus
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Раздел, действие или #номер алерта"
+            placeholder={_t('Раздел, действие или #номер алерта')}
             role="combobox"
             aria-expanded="true"
             aria-controls="palette-list"
@@ -109,7 +118,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
           <kbd>esc</kbd>
         </div>
         <div className="palette__list" id="palette-list" role="listbox" ref={listRef}>
-          {commands.length === 0 && <div className="empty">Ничего не найдено</div>}
+          {commands.length === 0 && <div className="empty">{_tj('Ничего не найдено')}</div>}
           {commands.map((c, i) => {
             const header = c.group !== lastGroup ? <div className="palette__group">{c.group}</div> : null
             lastGroup = c.group

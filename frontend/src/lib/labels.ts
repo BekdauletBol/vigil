@@ -1,40 +1,41 @@
 import type { AlertStatus, Channel, Severity } from '../api/types'
+import { _t } from '../i18n'
 
 export const SEVERITY: Record<Severity, string> = {
-  low: 'Низкий',
-  medium: 'Средний',
-  high: 'Высокий',
-  critical: 'Критический',
+  low: _t('Низкий'),
+  medium: _t('Средний'),
+  high: _t('Высокий'),
+  critical: _t('Критический'),
 }
 
 export const STATUS: Record<AlertStatus, string> = {
-  open: 'Открыт',
-  investigating: 'В работе',
-  escalated: 'Эскалирован',
-  closed: 'Закрыт',
+  open: _t('Открыт'),
+  investigating: _t('В работе'),
+  escalated: _t('Эскалирован'),
+  closed: _t('Закрыт'),
 }
 
 export const CHANNEL: Record<Channel, string> = {
-  transfer: 'Перевод',
-  card: 'Карта',
-  cash: 'Наличные',
+  transfer: _t('Перевод'),
+  card: _t('Карта'),
+  cash: _t('Наличные'),
   swift: 'SWIFT',
   p2p: 'P2P',
-  crypto: 'Крипто',
+  crypto: _t('Крипто'),
 }
 
 export const COUNTRY: Record<string, string> = {
-  KZ: 'Казахстан',
-  RU: 'Россия',
-  UZ: 'Узбекистан',
-  KG: 'Кыргызстан',
-  AE: 'ОАЭ',
-  TR: 'Турция',
-  CN: 'Китай',
-  VG: 'Британские Виргинские о-ва',
-  PA: 'Панама',
-  SC: 'Сейшелы',
-  KY: 'Каймановы о-ва',
+  KZ: _t('Казахстан'),
+  RU: _t('Россия'),
+  UZ: _t('Узбекистан'),
+  KG: _t('Кыргызстан'),
+  AE: _t('ОАЭ'),
+  TR: _t('Турция'),
+  CN: _t('Китай'),
+  VG: _t('Британские Виргинские о-ва'),
+  PA: _t('Панама'),
+  SC: _t('Сейшелы'),
+  KY: _t('Каймановы о-ва'),
 }
 
 /** Mirrors the backend demo list of offshore jurisdictions. */

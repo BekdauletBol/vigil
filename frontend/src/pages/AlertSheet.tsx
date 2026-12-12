@@ -15,14 +15,15 @@ import { CountryTag } from '../components/CountryTag'
 import { COUNTRY, riskColor, STATUS, TRANSITIONS } from '../lib/labels'
 import { usePrefs } from '../theme/PrefsProvider'
 import { ChannelLabel } from './LivePage'
+import { _t, _tj } from '../i18n'
 
 type Tab = 'overview' | 'graph' | 'transactions' | 'journal'
 
 const ACTION: Record<AlertStatus, { label: string; icon: IconName; tone: string }> = {
-  investigating: { label: 'Взять в работу', icon: 'person', tone: '' },
-  escalated: { label: 'Эскалировать', icon: 'escalate', tone: 'btn--orange' },
-  closed: { label: 'Закрыть', icon: 'checkCircle', tone: 'btn--green' },
-  open: { label: 'Вернуть', icon: 'arrowRight', tone: '' },
+  investigating: { label: _t('Взять в работу'), icon: 'person', tone: '' },
+  escalated: { label: _t('Эскалировать'), icon: 'escalate', tone: 'btn--orange' },
+  closed: { label: _t('Закрыть'), icon: 'checkCircle', tone: 'btn--green' },
+  open: { label: _t('Вернуть'), icon: 'arrowRight', tone: '' },
 }
 
 export function AlertSheet({ id, onClose }: { id: number; onClose: () => void }) {
@@ -37,17 +38,16 @@ export function AlertSheet({ id, onClose }: { id: number; onClose: () => void })
     update.mutate(
       { id, status, ...(status === 'investigating' && !alert?.assignee ? { assignee: prefs.analystName } : {}) },
       {
-        onSuccess: () => toast({ title: `Кейс #${id}: ${STATUS[status]}`, icon: ACTION[status].icon, color: 'var(--green)' }),
+        onSuccess: () => toast({ title: _t('Кейс #{0}: {1}', id, STATUS[status]), icon: ACTION[status].icon, color: 'var(--green)' }),
         onError: (e) =>
-          toast({ title: 'Не удалось изменить статус', text: e instanceof ApiError ? e.message : String(e), icon: 'alert', color: 'var(--red)' }),
+          toast({ title: _t('Не удалось изменить статус'), text: e instanceof ApiError ? e.message : String(e), icon: 'alert', color: 'var(--red)' }),
       },
     )
 
   return (
     <Sheet
       title={
-        <span className="row">
-          Кейс #{id}
+        <span className="row">{_tj('Кейс #')}{id}
           {alert && <StatusBadge status={alert.status} />}
         </span>
       }
@@ -55,12 +55,12 @@ export function AlertSheet({ id, onClose }: { id: number; onClose: () => void })
       actions={
         <button type="button" className="btn btn--tinted" onClick={() => navigate(`/app/analyst?alert=${id}`)}>
           <Icon name="sparkles" size={15} />
-          <span className="hide-sm">AI-заключение</span>
+          <span className="hide-sm">{_tj('AI-заключение')}</span>
         </button>
       }
     >
       {isLoading && <div className="skeleton" style={{ height: 320 }} />}
-      {isError && <div className="empty">Кейс не найден</div>}
+      {isError && <div className="empty">{_tj('Кейс не найден')}</div>}
       {alert && (
         <>
           <div className="card detail-hero">
@@ -68,7 +68,7 @@ export function AlertSheet({ id, onClose }: { id: number; onClose: () => void })
             <div className="detail-hero__main">
               <div className="row wrap" style={{ gap: 6, marginBottom: 6 }}>
                 <SeverityBadge severity={alert.severity} />
-                <span className="caption">создан {formatRelative(alert.created_at)}</span>
+                <span className="caption">{_tj('создан ')}{formatRelative(alert.created_at)}</span>
               </div>
               <div className="title-3">{alert.typology}</div>
               <div className="subhead truncate">
@@ -92,14 +92,14 @@ export function AlertSheet({ id, onClose }: { id: number; onClose: () => void })
           </div>
 
           <SegmentedControl
-            label="Раздел кейса"
+            label={_t('Раздел кейса')}
             value={tab}
             onChange={setTab}
             options={[
-              { value: 'overview', label: 'Обзор' },
-              { value: 'graph', label: 'Связи' },
-              { value: 'transactions', label: 'Операции', count: alert.related.length },
-              { value: 'journal', label: 'Журнал', count: alert.notes.length },
+              { value: 'overview', label: _t('Обзор') },
+              { value: 'graph', label: _t('Связи') },
+              { value: 'transactions', label: _t('Операции'), count: alert.related.length },
+              { value: 'journal', label: _t('Журнал'), count: alert.notes.length },
             ]}
           />
 
@@ -120,7 +120,7 @@ function OverviewTab({ alert }: { alert: AlertDetail }) {
     <div className="grid grid--halves">
       <div className="stack" style={{ gap: 18 }}>
         <div>
-          <div className="list-group__title">Признаки · вклад в риск</div>
+          <div className="list-group__title">{_tj('Признаки · вклад в риск')}</div>
           <div className="card stack" style={{ gap: 12 }}>
             {alert.flags.map((f) => (
               <div key={f.code} className="flag-row">
@@ -134,29 +134,29 @@ function OverviewTab({ alert }: { alert: AlertDetail }) {
           </div>
         </div>
         <div>
-          <div className="list-group__title">Операция</div>
+          <div className="list-group__title">{_tj('Операция')}</div>
           <div className="list-group">
-            <Row label="Сумма" value={<b className="tabular">{formatKZT(tx.amount)}</b>} />
-            <Row label="Время" value={formatDateTime(tx.ts)} />
-            <Row label="Канал" value={<ChannelLabel channel={tx.channel} />} />
-            <Row label="Получатель" value={<><CountryTag code={tx.receiver.country} /> {tx.receiver.name}</>} />
-            <Row label="Назначение" value={tx.purpose || '—'} />
-            <Row label="ML-аномальность" value={`${Math.round(tx.anomaly_score * 100)}%`} />
+            <Row label={_t('Сумма')} value={<b className="tabular">{formatKZT(tx.amount)}</b>} />
+            <Row label={_t('Время')} value={formatDateTime(tx.ts)} />
+            <Row label={_t('Канал')} value={<ChannelLabel channel={tx.channel} />} />
+            <Row label={_t('Получатель')} value={<><CountryTag code={tx.receiver.country} /> {tx.receiver.name}</>} />
+            <Row label={_t('Назначение')} value={tx.purpose || '—'} />
+            <Row label={_t('ML-аномальность')} value={`${Math.round(tx.anomaly_score * 100)}%`} />
           </div>
         </div>
       </div>
       <div>
-        <div className="list-group__title">Субъект</div>
+        <div className="list-group__title">{_tj('Субъект')}</div>
         <div className="list-group">
-          <Row label="Наименование" value={alert.account.name} />
-          <Row label="Тип" value={alert.account.kind === 'legal' ? 'Юридическое лицо' : 'Физическое лицо'} />
-          <Row label="ИИН/БИН" value={<span className="mono">{alert.account.tax_id}</span>} />
-          <Row label="Банк" value={alert.account.bank} />
-          <Row label="Город" value={`${alert.account.city}, ${COUNTRY[alert.account.country] ?? alert.account.country}`} />
-          <Row label="Уровень риска" value={{ low: 'Низкий', medium: 'Средний', high: 'Высокий' }[alert.account.risk_level]} />
-          <Row label="ПДЛ" value={alert.account.is_pep ? <span className="badge sev-high">Да</span> : 'Нет'} />
-          <Row label="Счёт открыт" value={formatDateTime(alert.account.opened_at)} />
-          <Row label="Исполнитель" value={alert.assignee ?? <span className="tertiary">Не назначен</span>} />
+          <Row label={_t('Наименование')} value={alert.account.name} />
+          <Row label={_t('Тип')} value={alert.account.kind === 'legal' ? _t('Юридическое лицо') : _t('Физическое лицо')} />
+          <Row label={_t('ИИН/БИН')} value={<span className="mono">{alert.account.tax_id}</span>} />
+          <Row label={_t('Банк')} value={alert.account.bank} />
+          <Row label={_t('Город')} value={`${alert.account.city}, ${COUNTRY[alert.account.country] ?? alert.account.country}`} />
+          <Row label={_t('Уровень риска')} value={{ low: _t('Низкий'), medium: _t('Средний'), high: _t('Высокий') }[alert.account.risk_level]} />
+          <Row label={_t('ПДЛ')} value={alert.account.is_pep ? <span className="badge sev-high">{_tj('Да')}</span> : _t('Нет')} />
+          <Row label={_t('Счёт открыт')} value={formatDateTime(alert.account.opened_at)} />
+          <Row label={_t('Исполнитель')} value={alert.assignee ?? <span className="tertiary">{_tj('Не назначен')}</span>} />
         </div>
       </div>
     </div>
@@ -212,7 +212,7 @@ function JournalTab({ alert }: { alert: AlertDetail }) {
   return (
     <div className="stack" style={{ gap: 16 }}>
       <div className="timeline">
-        {alert.notes.length === 0 && <div className="footnote">Записей пока нет</div>}
+        {alert.notes.length === 0 && <div className="footnote">{_tj('Записей пока нет')}</div>}
         {alert.notes.map((n) => (
           <div key={n.id} className="timeline__item">
             <span className={`timeline__icon ${n.kind === 'comment' ? 'is-comment' : ''}`}>
@@ -234,13 +234,13 @@ function JournalTab({ alert }: { alert: AlertDetail }) {
         <textarea
           rows={1}
           value={text}
-          placeholder="Комментарий к кейсу…"
+          placeholder={_t('Комментарий к кейсу…')}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) submit()
           }}
         />
-        <button type="button" className="send-btn" aria-label="Добавить комментарий" disabled={!text.trim() || addNote.isPending} onClick={submit}>
+        <button type="button" className="send-btn" aria-label={_t('Добавить комментарий')} disabled={!text.trim() || addNote.isPending} onClick={submit}>
           <Icon name="arrowUp" size={16} strokeWidth={2.6} />
         </button>
       </div>

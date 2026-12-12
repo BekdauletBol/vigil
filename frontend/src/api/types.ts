@@ -184,3 +184,33 @@ export interface ImportResult {
   alerts: number
   errors: { row: number; message: string }[]
 }
+
+export type SchemeKind = 'cycle' | 'fan_in_out' | 'layering'
+
+export interface Scheme {
+  id: number
+  kind: SchemeKind
+  severity: Severity
+  status: AlertStatus
+  score: number
+  facts: Record<string, number | string>
+  total_amount: number
+  first_ts: string
+  last_ts: string
+  detected_at: string
+  accounts: AccountBrief[]
+}
+
+export interface SchemePage {
+  items: Scheme[]
+  total: number
+  by_kind: Record<SchemeKind, number>
+  by_status: Record<AlertStatus, number>
+}
+
+export interface SchemeDetail extends Scheme {
+  hops: Transaction[]
+  missing_hops: number
+  graph_nodes: GraphNode[]
+  graph_edges: GraphEdge[]
+}

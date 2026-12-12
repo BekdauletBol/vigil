@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Icon } from './Icon'
+import { _t } from '../i18n'
 
 const FOCUSABLE = 'a[href],button:not([disabled]),input,textarea,select,[tabindex]:not([tabindex="-1"])'
 
@@ -57,7 +58,7 @@ export function Sheet({
             {title}
           </div>
           {actions}
-          <button type="button" className="btn btn--gray btn--icon" onClick={onClose} aria-label="Закрыть">
+          <button type="button" className="btn btn--gray btn--icon" onClick={onClose} aria-label={_t('Закрыть')}>
             <Icon name="xmark" size={15} strokeWidth={2.4} />
           </button>
         </div>

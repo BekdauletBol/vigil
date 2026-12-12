@@ -10,6 +10,7 @@ import { formatDateTime, formatKZT, formatTime } from '../lib/format'
 import { CountryTag } from '../components/CountryTag'
 import { CHANNEL, riskColor } from '../lib/labels'
 import { useLive, useLiveStore } from '../live/LiveProvider'
+import { _t, _tj } from '../i18n'
 
 type Filter = 'all' | 'flagged' | 'alerts'
 
@@ -57,14 +58,14 @@ export function LivePage() {
   const pauseBtn = (
     <button type="button" className={`btn ${live.paused ? 'btn--filled' : 'btn--gray'}`} onClick={() => store.setPaused(!live.paused)}>
       <Icon name={live.paused ? 'play' : 'pause'} size={14} strokeWidth={2.4} />
-      {live.paused ? `Продолжить${live.pending ? ` (+${live.pending})` : ''}` : 'Пауза'}
+      {live.paused ? _t('Продолжить{0}', live.pending ? ` (+${live.pending})` : '') : _t('Пауза')}
     </button>
   )
 
   return (
     <Page
-      title="Live-лента"
-      subtitle="Операции поступают по WebSocket сразу после скоринга в Celery-воркере"
+      title={_t('Live-лента')}
+      subtitle={_t('Операции поступают по WebSocket сразу после скоринга в Celery-воркере')}
       barActions={pauseBtn}
       actions={
         <>
@@ -75,24 +76,24 @@ export function LivePage() {
     >
       <div className="toolbar">
         <SegmentedControl
-          label="Фильтр"
+          label={_t('Фильтр')}
           value={filter}
           onChange={setFilter}
           options={[
-            { value: 'all', label: 'Все' },
-            { value: 'flagged', label: 'С флагами' },
-            { value: 'alerts', label: 'Алерты ≥65' },
+            { value: 'all', label: _t('Все') },
+            { value: 'flagged', label: _t('С флагами') },
+            { value: 'alerts', label: _t('Алерты ≥65') },
           ]}
         />
-        <SearchField value={q} onChange={setQ} placeholder="Клиент, получатель, назначение" />
+        <SearchField value={q} onChange={setQ} placeholder={_t('Клиент, получатель, назначение')} />
       </div>
 
       <section className="card card--flush">
         {rows.length === 0 ? (
           live.status === 'open' || live.items.length ? (
-            <Empty icon="waveform" title="Нет операций" text="Измените фильтр или подождите новых транзакций" />
+            <Empty icon="waveform" title={_t('Нет операций')} text={_t('Измените фильтр или подождите новых транзакций')} />
           ) : (
-            <Empty icon="hourglass" title="Подключение к потоку…" text="WebSocket переподключается автоматически" />
+            <Empty icon="hourglass" title={_t('Подключение к потоку…')} text={_t('WebSocket переподключается автоматически')} />
           )
         ) : (
           <>
@@ -100,12 +101,12 @@ export function LivePage() {
               <table className="tx-table">
                 <thead>
                   <tr>
-                    <th>Время</th>
-                    <th>Отправитель</th>
-                    <th>Получатель</th>
-                    <th>Канал</th>
-                    <th className="num">Сумма</th>
-                    <th className="num">Риск</th>
+                    <th>{_tj('Время')}</th>
+                    <th>{_tj('Отправитель')}</th>
+                    <th>{_tj('Получатель')}</th>
+                    <th>{_tj('Канал')}</th>
+                    <th className="num">{_tj('Сумма')}</th>
+                    <th className="num">{_tj('Риск')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -173,7 +174,7 @@ export function LivePage() {
 
 export function TransactionSheet({ tx, onClose }: { tx: Transaction; onClose: () => void }) {
   return (
-    <Sheet title="Операция" onClose={onClose} narrow>
+    <Sheet title={_t('Операция')} onClose={onClose} narrow>
       <div className="row" style={{ gap: 16 }}>
         <RiskGauge score={tx.risk_score} color={riskColor(tx.risk_score)} />
         <div>
@@ -183,27 +184,27 @@ export function TransactionSheet({ tx, onClose }: { tx: Transaction; onClose: ()
       </div>
       <div className="list-group">
         <div className="list-row">
-          <span>Отправитель</span>
+          <span>{_tj('Отправитель')}</span>
           <span className="list-row__value truncate">{tx.sender.name}</span>
         </div>
         <div className="list-row">
-          <span>Получатель</span>
+          <span>{_tj('Получатель')}</span>
           <span className="list-row__value truncate">
             <CountryTag code={tx.receiver.country} /> {tx.receiver.name}
           </span>
         </div>
         <div className="list-row">
-          <span>Канал</span>
+          <span>{_tj('Канал')}</span>
           <span className="list-row__value">
             <ChannelLabel channel={tx.channel} />
           </span>
         </div>
         <div className="list-row">
-          <span>Назначение</span>
+          <span>{_tj('Назначение')}</span>
           <span className="list-row__value truncate">{tx.purpose || '—'}</span>
         </div>
         <div className="list-row">
-          <span>ML-аномальность</span>
+          <span>{_tj('ML-аномальность')}</span>
           <span className="list-row__value tabular">{Math.round(tx.anomaly_score * 100)}%</span>
         </div>
         <div className="list-row">
@@ -212,9 +213,9 @@ export function TransactionSheet({ tx, onClose }: { tx: Transaction; onClose: ()
         </div>
       </div>
       <div>
-        <div className="list-group__title">Сработавшие правила</div>
+        <div className="list-group__title">{_tj('Сработавшие правила')}</div>
         <div className="list-group">
-          {tx.flags.length === 0 && <div className="list-row secondary">Признаков подозрительности нет</div>}
+          {tx.flags.length === 0 && <div className="list-row secondary">{_tj('Признаков подозрительности нет')}</div>}
           {tx.flags.map((f) => (
             <div key={f.code} className="list-row">
               <Icon name="flag" size={16} style={{ color: 'var(--red)' }} />

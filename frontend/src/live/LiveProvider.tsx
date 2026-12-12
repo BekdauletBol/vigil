@@ -4,6 +4,7 @@ import type { Transaction } from '../api/types'
 import { backoffDelay } from '../lib/backoff'
 import { authQuery } from '../session/store'
 import { LiveStore } from './liveStore'
+import { localizeData } from '../i18n'
 
 const LiveContext = createContext<LiveStore | null>(null)
 
@@ -42,7 +43,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       // The server sends the snapshot before reading client messages, so the first ping waits for it.
       const ping = () => ws?.readyState === WebSocket.OPEN && ws.send(JSON.stringify({ type: 'ping', t: performance.now() }))
       ws.onmessage = (e) => {
-        const msg = JSON.parse(e.data) as ServerMessage
+        const msg = localizeData(JSON.parse(e.data)) as ServerMessage
         if (msg.type === 'snapshot') {
           store.setSnapshot(msg.data)
           ping()

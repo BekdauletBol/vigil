@@ -6,7 +6,7 @@ from sqlalchemy import delete
 
 from app.api.deps import OptionalUserDep, SessionDep, SettingsDep, UserDep
 from app.core.security import new_api_key
-from app.db.models import Account, Alert, Transaction, Workspace, WorkspaceKind
+from app.db.models import Account, Alert, Scheme, Transaction, Workspace, WorkspaceKind
 from app.schemas import ApiKeyOut, WorkspaceIn, WorkspaceOut, WorkspacePatch
 from app.seed import generate_history
 from app.services.workspaces import list_for_user, to_out
@@ -77,7 +77,7 @@ async def sample_data(workspace_id: int, session: SessionDep, user: UserDep, set
 @router.delete("/{workspace_id}/data", response_model=WorkspaceOut)
 async def reset_data(workspace_id: int, session: SessionDep, user: UserDep):
     ws = await _owned(session, user, workspace_id)
-    for model in (Alert, Transaction, Account):  # children first
+    for model in (Scheme, Alert, Transaction, Account):  # children first
         await session.execute(delete(model).where(model.workspace_id == ws.id))
     ws.simulator_until = None
     await session.commit()

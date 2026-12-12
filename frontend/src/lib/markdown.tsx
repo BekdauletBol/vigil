@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode } from 'react'
+import { _t } from '../i18n'
 
 /**
  * Tiny, safe Markdown renderer for LLM output: headings, lists, bold, italic,
@@ -58,7 +59,7 @@ export function inline(text: string, onCite?: (n: number) => void): ReactNode[] 
     if (/^\[\d+\]$/.test(part)) {
       const n = Number(part.slice(1, -1))
       return (
-        <button key={i} type="button" className="cite" onClick={() => onCite?.(n)} aria-label={`Источник ${n}`}>
+        <button key={i} type="button" className="cite" onClick={() => onCite?.(n)} aria-label={_t('Источник {0}', n)}>
           {n}
         </button>
       )

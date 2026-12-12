@@ -6,6 +6,7 @@ import { Switch } from '../components/controls'
 import { Icon } from '../components/Icon'
 import { useToast } from '../components/Toasts'
 import { useSession } from '../session/SessionProvider'
+import { _t, _tj, locale } from '../i18n'
 
 const origin = typeof window !== 'undefined' ? window.location.origin : ''
 
@@ -18,7 +19,7 @@ export function WorkspaceSettings() {
   const [apiKey, setApiKey] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
   const onError = (e: unknown) =>
-    toast({ title: 'Ошибка', text: e instanceof ApiError ? e.message : String(e), icon: 'alert', color: 'var(--red)' })
+    toast({ title: _t('Ошибка'), text: e instanceof ApiError ? e.message : String(e), icon: 'alert', color: 'var(--red)' })
 
   const rotate = useMutation({
     mutationFn: () => api.rotateApiKey(workspace!.id),
@@ -38,7 +39,7 @@ export function WorkspaceSettings() {
     onSuccess: async (ws) => {
       await refresh()
       qc.invalidateQueries()
-      toast({ title: 'Добавлены тестовые данные', text: `Всего клиентов: ${ws.accounts}`, icon: 'sparkles', color: 'var(--purple)' })
+      toast({ title: _t('Добавлены тестовые данные'), text: _t('Всего клиентов: {0}', ws.accounts), icon: 'sparkles', color: 'var(--purple)' })
     },
     onError,
   })
@@ -47,7 +48,7 @@ export function WorkspaceSettings() {
     onSuccess: async () => {
       await refresh()
       qc.invalidateQueries()
-      toast({ title: 'Данные пространства удалены', icon: 'checkCircle', color: 'var(--green)' })
+      toast({ title: _t('Данные пространства удалены'), icon: 'checkCircle', color: 'var(--green)' })
     },
     onError,
   })
@@ -55,7 +56,7 @@ export function WorkspaceSettings() {
   if (!user || !workspace || workspace.kind !== 'private') return null
   const simOn = Boolean(workspace.simulator_until)
   const simUntil = workspace.simulator_until
-    ? new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' }).format(new Date(workspace.simulator_until))
+    ? new Intl.DateTimeFormat(locale(), { hour: '2-digit', minute: '2-digit' }).format(new Date(workspace.simulator_until))
     : null
   const curl = `curl -X POST ${origin}/api/v1/transactions \\
   -H "X-API-Key: ${apiKey ?? 'vk_…'}" \\
@@ -77,31 +78,29 @@ export function WorkspaceSettings() {
   return (
     <>
       <section id="integration">
-        <div className="list-group__title">Интеграция по API</div>
+        <div className="list-group__title">{_tj('Интеграция по API')}</div>
         <div className="list-group">
           <div className="list-row list-row--icon">
             <span className="row-icon" style={{ ['--c' as string]: 'var(--orange)' }}>
               <Icon name="bolt" size={17} />
             </span>
             <div style={{ minWidth: 0 }}>
-              <div>API-ключ пространства</div>
+              <div>{_tj('API-ключ пространства')}</div>
               <div className="caption">
-                {workspace.api_key_prefix ? `Активен: ${workspace.api_key_prefix}…` : 'Ключ ещё не выпущен'}
+                {workspace.api_key_prefix ? _t('Активен: {0}…', workspace.api_key_prefix) : _t('Ключ ещё не выпущен')}
               </div>
             </div>
             <button type="button" className="btn btn--tinted" style={{ marginLeft: 'auto' }} onClick={() => rotate.mutate()} disabled={rotate.isPending}>
-              {workspace.api_key_prefix ? 'Перевыпустить' : 'Выпустить ключ'}
+              {workspace.api_key_prefix ? _t('Перевыпустить') : _t('Выпустить ключ')}
             </button>
           </div>
           {apiKey && (
             <div className="list-row" style={{ display: 'block' }}>
-              <div className="footnote" style={{ color: 'var(--orange)', marginBottom: 6 }}>
-                Скопируйте ключ сейчас — он показывается один раз. Старый ключ больше не работает.
-              </div>
+              <div className="footnote" style={{ color: 'var(--orange)', marginBottom: 6 }}>{_tj('Скопируйте ключ сейчас — он показывается один раз. Старый ключ больше не работает.')}</div>
               <div className="row">
                 <code className="key-box">{apiKey}</code>
                 <button type="button" className="btn btn--gray" onClick={() => copy(apiKey)}>
-                  {copied ? 'Скопировано' : 'Копировать'}
+                  {copied ? _t('Скопировано') : _t('Копировать')}
                 </button>
               </div>
             </div>
@@ -112,53 +111,49 @@ export function WorkspaceSettings() {
             </div>
           </div>
         </div>
-        <div className="list-group__footer">
-          Отправляйте операции из своей системы. sender_id / receiver_id — коды клиентов; external_id защищает от дублей.{' '}
-          <a href="/api/docs" target="_blank" rel="noreferrer">
-            Документация API
-          </a>
+        <div className="list-group__footer">{_tj('Отправляйте операции из своей системы. sender_id / receiver_id — коды клиентов; external_id защищает от дублей.')}{' '}
+          <a href="/api/docs" target="_blank" rel="noreferrer">{_tj('Документация API')}</a>
         </div>
       </section>
 
       <section>
-        <div className="list-group__title">Данные пространства</div>
+        <div className="list-group__title">{_tj('Данные пространства')}</div>
         <div className="list-group">
           <div className="list-row list-row--icon">
             <span className="row-icon" style={{ ['--c' as string]: 'var(--green)' }}>
               <Icon name="waveform" size={17} />
             </span>
             <div>
-              <div>Симулятор потока операций</div>
-              <div className="caption">{simOn ? `Работает до ${simUntil}` : 'Выключен · включается на 30 минут'}</div>
+              <div>{_tj('Симулятор потока операций')}</div>
+              <div className="caption">{simOn ? _t('Работает до {0}', simUntil) : _t('Выключен · включается на 30 минут')}</div>
             </div>
             <span style={{ marginLeft: 'auto' }}>
-              <Switch label="Симулятор" checked={simOn} onChange={(v) => simulator.mutate(v)} />
+              <Switch label={_t('Симулятор')} checked={simOn} onChange={(v) => simulator.mutate(v)} />
             </span>
           </div>
           <button type="button" className="list-row list-row--icon" onClick={() => sample.mutate()} disabled={sample.isPending}>
             <span className="row-icon" style={{ ['--c' as string]: 'var(--purple)' }}>
               <Icon name="sparkles" size={17} />
             </span>
-            <span>{sample.isPending ? 'Генерируем…' : 'Добавить тестовых клиентов и операции'}</span>
+            <span>{sample.isPending ? _t('Генерируем…') : _t('Добавить тестовых клиентов и операции')}</span>
             <span className="list-row__value tabular">
-              {workspace.accounts} клиентов · {workspace.transactions} операций
-            </span>
+              {workspace.accounts}{_tj(' клиентов · ')}{workspace.transactions}{_tj(' операций')}</span>
           </button>
           <button
             type="button"
             className="list-row list-row--icon"
-            onClick={() => window.confirm('Удалить всех клиентов, операции и кейсы этого пространства?') && reset.mutate()}
+            onClick={() => window.confirm(_t('Удалить всех клиентов, операции и кейсы этого пространства?')) && reset.mutate()}
           >
             <span className="row-icon" style={{ ['--c' as string]: 'var(--red)' }}>
               <Icon name="xmark" size={17} />
             </span>
-            <span style={{ color: 'var(--red)' }}>Очистить пространство</span>
+            <span style={{ color: 'var(--red)' }}>{_tj('Очистить пространство')}</span>
           </button>
         </div>
       </section>
 
       <section>
-        <div className="list-group__title">Аккаунт</div>
+        <div className="list-group__title">{_tj('Аккаунт')}</div>
         <div className="list-group">
           <div className="list-row list-row--icon">
             <span className="row-icon" style={{ ['--c' as string]: 'var(--blue)' }}>
@@ -180,7 +175,7 @@ export function WorkspaceSettings() {
             <span className="row-icon" style={{ ['--c' as string]: 'var(--gray)' }}>
               <Icon name="arrowRight" size={17} />
             </span>
-            <span style={{ color: 'var(--red)' }}>Выйти</span>
+            <span style={{ color: 'var(--red)' }}>{_tj('Выйти')}</span>
           </button>
         </div>
       </section>

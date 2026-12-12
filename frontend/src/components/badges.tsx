@@ -1,6 +1,7 @@
 import type { AlertStatus, Severity } from '../api/types'
 import { initials, colorFor } from '../lib/format'
 import { riskColor, SEVERITY, STATUS } from '../lib/labels'
+import { _t } from '../i18n'
 
 export function SeverityBadge({ severity }: { severity: Severity }) {
   return (
@@ -17,7 +18,7 @@ export function StatusBadge({ status }: { status: AlertStatus }) {
 
 export function ScorePill({ score }: { score: number }) {
   return (
-    <span className="score-pill" style={{ ['--c' as string]: riskColor(score) }} title={`Риск ${score}/100`}>
+    <span className="score-pill" style={{ ['--c' as string]: riskColor(score) }} title={_t('Риск {0}/100', score)}>
       {score}
     </span>
   )
