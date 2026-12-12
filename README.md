@@ -4,6 +4,8 @@ Vigil scores bank transactions in real time, finds **money-laundering schemes th
 payments** (round-tripping rings, money mules, layering chains), and helps the analyst work each
 case with an AI that cites its sources. English and Russian UI.
 
+**Pitch video (60 s):** https://youtu.be/gTf5kIHOvSo
+
 **Live demo:** https://vigil-aml.onrender.com (no sign-up; free tier, the first request can take
 about a minute to wake the service) · [API docs](https://vigil-aml.onrender.com/api/docs)
 
