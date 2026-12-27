@@ -26,6 +26,7 @@ class Edge:
     dst: str
     amount: float
     ts: datetime
+    parts: tuple["Edge", ...] = ()  # set when this is one hop sent as several payments
 
 
 @dataclass(frozen=True)
@@ -56,6 +57,10 @@ class NetworkRules:
     fan_burst: float = (
         3.0  # ...arriving at least this many times faster than the account's usual pace
     )
+    # A hop sent as several payments between the same two accounts is still one hop.
+    split_gap: timedelta = timedelta(minutes=45)
+    split_even: float = 0.1  # smallest part >= this share of the largest, or it is unrelated
+    split_min_hops: int = 2  # one split hop alone is usually a coincidence
     max_results: int = 200
 
 
@@ -97,6 +102,46 @@ def _out_index(edges: list[Edge]) -> dict[str, list[Edge]]:
     for lst in out.values():
         lst.sort(key=lambda e: e.ts)
     return out
+
+
+def join_splits(edges: list[Edge], rules: NetworkRules) -> list[Edge]:
+    """Join payments between the same two accounts that follow each other closely.
+
+    Splitting every hop in two is the cheapest way around a hop-by-hop detector: no single
+    payment then forwards 90-100% of the previous one. The joined hop ends with its last part.
+    """
+    pairs: dict[tuple[str, str], list[Edge]] = defaultdict(list)
+    for e in edges:
+        if e.src != e.dst:
+            pairs[e.src, e.dst].append(e)
+    joined = []
+    for (src, dst), lst in pairs.items():
+        lst.sort(key=lambda e: e.ts)
+        group = [lst[0]]
+        for e in [*lst[1:], None]:
+            if e is not None and e.ts - group[-1].ts <= rules.split_gap:
+                group.append(e)
+                continue
+            sizes = [x.amount for x in group]
+            if len(group) > 1 and min(sizes) < rules.split_even * max(sizes):
+                joined += group
+            elif len(group) > 1:
+                total = round(sum(sizes), 2)
+                joined.append(
+                    Edge("+".join(x.id for x in group), src, dst, total, group[-1].ts, tuple(group))
+                )
+            else:
+                joined.append(group[0])
+            group = [e]
+    return joined
+
+
+def _expand(s: Scheme) -> Scheme:
+    """Back from joined hops to the payments themselves."""
+    if any(e.parts for e in s.edges):
+        s.facts["split_hops"] = sum(bool(e.parts) for e in s.edges)
+        s.edges = [p for e in s.edges for p in (e.parts or (e,))]
+    return s
 
 
 def find_cycles(edges: list[Edge], rules: NetworkRules) -> list[Scheme]:
@@ -360,15 +405,31 @@ def _fan_scheme(acc, window, after, score, top, x, rules) -> Scheme:
 
 
 def detect(edges: list[Edge], rules: NetworkRules) -> list[Scheme]:
-    """All schemes, strongest first. A layering chain mostly made of a found ring is dropped."""
+    """All schemes, strongest first. A layering chain mostly made of a found ring is dropped.
+
+    Rings and chains are searched twice: over the payments as they are, then with split hops
+    joined. The second pass only adds schemes that need a joined hop and are not known yet.
+    """
+
+    def mostly_in(s: Scheme, known: list[frozenset]) -> bool:
+        ids = {e.id for e in s.edges}
+        return any(len(ids & k) * 2 >= len(ids) for k in known)
+
     cycles = find_cycles(edges, rules)
     cycle_sets = [frozenset(e.id for e in s.edges) for s in cycles]
+    layering = [s for s in find_layering(edges, rules) if not mostly_in(s, cycle_sets)]
 
-    def mostly_in_cycle(s: Scheme) -> bool:
-        ids = {e.id for e in s.edges}
-        return any(len(ids & c) * 2 >= len(ids) for c in cycle_sets)
+    joined = join_splits(edges, rules)
+    if len(joined) < len(edges):
+        known = cycle_sets + [frozenset(e.id for e in s.edges) for s in layering]
+        for find, into in ((find_cycles, cycles), (find_layering, layering)):
+            for s in find(joined, rules):
+                needs_join = sum(bool(e.parts) for e in s.edges) >= rules.split_min_hops
+                s = _expand(s)
+                if needs_join and not mostly_in(s, known):
+                    into.append(s)
+                    known.append(frozenset(e.id for e in s.edges))
 
-    layering = [s for s in find_layering(edges, rules) if not mostly_in_cycle(s)]
     found = [*cycles, *layering, *find_fan_in_out(edges, rules)]
     found.sort(key=lambda s: (-s.score, s.first_ts))
     return found[: rules.max_results]

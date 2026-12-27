@@ -54,7 +54,8 @@ graph, the RAG analyst, a Russian-only UI) was built before the event; its commi
 - **English UI** with a language switch, an English knowledge base, and an analyst that
   answers in the UI language. The existing Russian copy was wrapped by a TypeScript AST codemod.
 - **A simulator that plays schemes live**, so the demo keeps producing fresh ones.
-- **A reproducible evaluation** of the detectors (below).
+- **A reproducible evaluation** of the detectors, and an evasion test that found and fixed a real
+  hole in them (below, 27 December 2026).
 
 ## How the detectors work
 
@@ -76,12 +77,37 @@ is identified by a fingerprint of its transactions.
 
 | Scenario | Result |
 |---|---|
-| 50,000 random payments among 80 accounts in 24 h (no schemes) | 3 schemes flagged (2 rings, 1 chain), 0 mules; scan 0.2 s |
-| 12 h of live-demo traffic (22,135 payments) with 63 planted schemes | rings **24/24**, chains **19/19**, mules **17/20**; scan 0.2 s |
+| 50,000 random payments among 80 accounts in 24 h (no schemes), 5 seeds | 8.6 schemes flagged on average (5 to 13), 0 mules; scan 0.3 s |
+| 12 h of live-demo traffic (22,135 payments) with 63 planted schemes | rings **24/24**, chains **19/19**, mules **17/20**; scan 0.3 s |
 
 In the live run, the scan also finds 25 rings and chains that nobody planted. They are made of
 real hops from different planted schemes passing through the same accounts, so money really did
-move that way. The background-only run shows the false-positive rate on ordinary traffic.
+move that way. The background-only run is far denser per account than real banking and shows the
+false-positive rate on ordinary traffic.
+
+### What testing changed: launderers who adapt
+
+Finding our own simulator's schemes proves little, so `python -m scripts.eval_evasion 200` changes
+one thing about each scheme, the way someone who knows the rules would, and plants it in fresh
+background traffic with 200 seeds. The first run was sobering: **sending every hop in two payments
+hid nine rings out of ten.** No single payment then forwards 90–100% of the previous one.
+
+The fix joins payments between the same two accounts that follow each other within 45 minutes and
+searches again. Joining everything doubled the false positives (17.4 per 50,000 background payments
+instead of 7.8), so the parts must be comparable in size and at least two hops must be split. That
+keeps them at 8.6.
+
+| A launderer who… | Rings before → now | Chains before → now |
+|---|---|---|
+| plays it as the simulator does | 200 → 200 of 200 | 200 → 200 of 200 |
+| splits each hop in two | **22 → 193** | **30 → 195** |
+| splits each hop in three, at random | 13 → 66 | 15 → 84 |
+| keeps 8% at every hop | 94 (unchanged) | 116 (unchanged) |
+| keeps 15% at every hop | 0 (unchanged) | 0 (unchanged) |
+| moves five times slower | 200 (unchanged) | 32 (unchanged) |
+
+Mules: 196 of 200 as simulated, 192 if the mule keeps 25%, 183 with three exits, and **0 of 200** if
+the money is collected over a day. The zeros are open problems, not footnotes.
 
 ## Stack
 

@@ -21,10 +21,22 @@ RULES = NetworkRules(threshold=THRESHOLD)
 T0 = datetime(2026, 12, 1, tzinfo=UTC)
 
 
-def background_only(seed: int = 1) -> None:
+def background_only(seeds: int = 5) -> None:
+    counts = []
+    for seed in range(1, seeds + 1):
+        edges = _background(seed)
+        start = time.perf_counter()
+        found = detect(edges, RULES)
+        took = time.perf_counter() - start
+        counts.append(len(found))
+    print(f"background: {len(edges):,} payments x {seeds} seeds, scan {took:.2f}s")
+    print(f"  false positives per seed: {counts}, mean {sum(counts) / seeds}")
+
+
+def _background(seed: int) -> list[Edge]:
     rng = random.Random(seed)
     accounts = [f"A{i}" for i in range(80)]
-    edges = [
+    return [
         Edge(
             str(k),
             *rng.sample(accounts, 2),
@@ -33,11 +45,6 @@ def background_only(seed: int = 1) -> None:
         )
         for k in range(50_000)
     ]
-    start = time.perf_counter()
-    found = detect(edges, RULES)
-    took = time.perf_counter() - start
-    print(f"background: {len(edges):,} payments, scan {took:.2f}s")
-    print(f"  false positives: {dict(Counter(s.kind for s in found)) or 'none'}")
 
 
 def live_conditions(seed: int = 11, hours: int = 12) -> None:

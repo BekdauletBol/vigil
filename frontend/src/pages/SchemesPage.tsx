@@ -336,6 +336,16 @@ function HiddenNote({ scheme }: { scheme: SchemeDetail }) {
   )
 }
 
+/** Total of the consecutive payments around `i` that go between the same two accounts. */
+export function hopTotal(hops: SchemeDetail['hops'], i: number): number {
+  const same = (j: number) => hops[j]?.sender.id === hops[i]?.sender.id && hops[j]?.receiver.id === hops[i]?.receiver.id
+  let from = i
+  let to = i
+  while (same(from - 1)) from--
+  while (same(to + 1)) to++
+  return hops.slice(from, to + 1).reduce((sum, h) => sum + h.amount, 0)
+}
+
 function MoneyPath({ scheme }: { scheme: SchemeDetail }) {
   const hops = scheme.hops
   const collector = scheme.kind === 'fan_in_out' ? String(scheme.facts.collector) : null
@@ -344,7 +354,9 @@ function MoneyPath({ scheme }: { scheme: SchemeDetail }) {
       {hops.map((h, i) => {
         const prev = hops[i - 1]
         const gapH = prev ? (new Date(h.ts).getTime() - new Date(prev.ts).getTime()) / 3_600_000 : null
-        const kept = prev && scheme.kind !== 'fan_in_out' ? Math.round((h.amount / prev.amount) * 1000) / 10 : null
+        const samePair = prev && prev.sender.id === h.sender.id && prev.receiver.id === h.receiver.id
+        // a hop can be split into several payments: compare whole hops, not single parts
+        const kept = prev && !samePair && scheme.kind !== 'fan_in_out' ? Math.round((hopTotal(hops, i) / hopTotal(hops, i - 1)) * 1000) / 10 : null
         const isExit = collector !== null && h.sender.id === collector
         return (
           <div key={h.id} className={`list-row money-path__hop ${isExit ? 'is-exit' : ''}`}>

@@ -11,6 +11,7 @@ from app.services.network import (
     find_cycles,
     find_fan_in_out,
     find_layering,
+    join_splits,
 )
 
 T0 = datetime(2026, 12, 1, 9, tzinfo=UTC)
@@ -149,3 +150,37 @@ def test_one_big_payment_in_is_not_a_mule():
     big = [e("RICH", "ACC", 1_500_000, 1)]
     out = [e("ACC", "EXIT", 1_700_000, 2)]
     assert find_fan_in_out([*ins, *big, *out], RULES) == []
+
+
+def _split_ring():
+    ring = [
+        ("A", "B", 9_000_000, 0.70),
+        ("B", "C", 8_900_000, 0.45),
+        ("C", "D", 8_800_000, 0.25),
+        ("D", "A", 8_700_000, 0.60),
+    ]
+    return [
+        e(a, b, amount * share, i * 2 + late)
+        for i, (a, b, amount, first) in enumerate(ring)
+        for share, late in ((first, 0), (1 - first, 0.1))
+    ]
+
+
+def test_ring_with_every_hop_split_in_two_is_found():
+    edges = _split_ring()
+    assert find_cycles(edges, RULES) == []  # hop by hop, nothing forwards 90-100%
+    found = detect(edges, RULES)
+    assert [s.kind for s in found] == [CYCLE]
+    assert {x.id for x in found[0].edges} == {x.id for x in edges}  # real payments, not joined ones
+    assert found[0].facts["split_hops"] == 4
+    assert found[0].accounts == ["A", "B", "C", "D"]
+
+
+def test_unrelated_small_payment_is_not_joined():
+    edges = [e("A", "B", 5_000_000, 0), e("A", "B", 20_000, 0.2), e("A", "B", 5_000_000, 9)]
+    assert len(join_splits(edges, RULES)) == 3
+
+
+def test_a_plain_ring_keeps_its_fingerprint():
+    ring = [e("A", "B", 9_000_000, 0), e("B", "C", 8_900_000, 2), e("C", "A", 8_800_000, 5)]
+    assert [s.fingerprint for s in detect(ring, RULES)] == [find_cycles(ring, RULES)[0].fingerprint]
